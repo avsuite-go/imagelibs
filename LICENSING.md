@@ -1,0 +1,23 @@
+# Licensing
+
+Each directory with a library is a separate Go module, and has the licence of the original library. There is no licence for the repository as a whole.
+
+| Module | Origin | Licence | Text |
+| --- | --- | --- | --- |
+| `tools` | Written for this repository | MIT | [tools/LICENSE](tools/LICENSE) |
+
+The files outside these modules, such as the scripts and the CI configuration, have the same licence as `tools`.
+
+## If you distribute a program
+
+Include the copyright notice and the licence text of each library that your program contains.
+
+This page is a summary and not legal advice. The licence texts have priority.
+
+## If you contribute
+
+- Keep the original copyright notice in each file that you port or copy.
+- Add a line with the path of the original file and the version of the library.
+- Do not add code with the GPL or the LGPL. Thus do not copy code from FFmpeg or ffmpeg-go. The plugins of Little CMS have GPL version 3, and are not permitted.
+- Do not copy code from ImageMagick or PictureMagic, because their licence has more conditions.
+- Add each new module to the table on this page.
