@@ -74,6 +74,9 @@ type ExtraChannel struct {
 type DecodeOptions struct {
 	// SRGB converts the colors to sRGB. Without it, the samples are in the color space of the original image.
 	SRGB bool
+	// Linear changes the effect of SRGB for lossy images without PQ or HLG: the samples are then linear. libjxl gives
+	// such samples for a lossy image with an ICC profile.
+	Linear bool
 	// KeepOrientation gives the samples as they are in the file, without a rotation.
 	KeepOrientation bool
 	// MaxPixels is the largest area of an image to decode. With 0, the limit is 2^28 pixels.
@@ -114,7 +117,7 @@ func NewDecoder(data []byte, options DecodeOptions) (d *Decoder, err error) {
 	if err != nil {
 		return nil, err
 	}
-	decoder.ForceSRGB = options.SRGB
+	decoder.ForceSRGB, decoder.Linear = options.SRGB, options.Linear
 	d = &Decoder{decoder: decoder, orientation: int(decoder.Header.Orientation)}
 	if options.KeepOrientation {
 		d.orientation = 1
@@ -164,6 +167,34 @@ func (d *Decoder) colorSpace() ColorSpace {
 		space.Primaries, space.Transfer = primaries, transfer
 	}
 	return space
+}
+
+// Encoding describes the color space of the decoded samples, or returns nil if only an ICC profile describes it.
+func (d *Decoder) Encoding() *Encoding {
+	c := d.decoder.OutputColour()
+	if c == nil {
+		return nil
+	}
+	primaries := c.PrimariesXY()
+	e := &Encoding{
+		White: c.WhiteXY(), Red: primaries[0], Green: primaries[1], Blue: primaries[2], Intent: Intent(c.RenderingIntent),
+	}
+	if c.TransferFunction == jxl.TFGamma {
+		e.Gamma = c.Gamma
+	} else {
+		// JPEG XL uses the code points of H.273.
+		e.Transfer = uint8(c.TransferFunction)
+	}
+	return e
+}
+
+// Profile returns an ICC profile for the decoded samples, or nil if there is none. If the file does not contain one, the
+// result is identical to the profile that libjxl makes. Info.Color.ICC is similar, but is nil for sRGB.
+func (d *Decoder) Profile() []byte {
+	if c := d.decoder.OutputColour(); c != nil {
+		return jxl.SynthesizeICC(c)
+	}
+	return d.info.Color.ICC
 }
 
 // metadata holds the contents of the boxes that are not the image.

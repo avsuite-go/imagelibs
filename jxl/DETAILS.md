@@ -6,6 +6,7 @@
 | --- | --- |
 | The directory `internal` | [gojxl](https://github.com/bdrtr/gojxl) v0.2.1, which follows and ports [libjxl](https://github.com/libjxl/libjxl) |
 | The dictionary in `internal/brotli` | [Brotli](https://github.com/google/brotli) |
+| `internal/jxl/profile.go` | A port of the ICC writer of libjxl 0.13.0 |
 | The public functions, `linear.go`, `half.go`, `orient.go` | Written for this module |
 
 The first line of each file from gojxl gives its original path.
@@ -53,6 +54,7 @@ err := jxl.Encode(w, jxl.Image{Pixels: pixels, Stride: stride}, jxl.EncodeOption
 ```
 
 - The samples are in the color space that `Info.Color` gives. Set `DecodeOptions.SRGB` to get sRGB.
+- `Decoder.Encoding` gives the color space in numbers. `Decoder.Profile` gives it as an ICC profile, also for sRGB. If the file contains no profile, the result is identical to that of libjxl.
 - `EncodeJPEG` compresses a JPEG file without loss, and `RestoreJPEG` gives the same file back.
 - `SetMaxThreads` limits the number of threads.
 - An image can have 2^28 pixels. Set `DecodeOptions.MaxPixels` to change the limit for data that you do not trust.

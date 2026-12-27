@@ -50,7 +50,7 @@ func ModelFromEncodingHDR(c *ColourEncoding, intensityTarget float32) *ColourMod
 		m.OOTFScale = it / 255
 		m.OOTFLum = [3]float64{0, 1, 0}
 		if !m.Grey {
-			w, p := c.whiteXY(), c.primariesXY()
+			w, p := c.WhiteXY(), c.PrimariesXY()
 			t := rgbToXYZ(p[0], p[1], p[2], w)
 			m.OOTFLum = [3]float64{t[3], t[4], t[5]}
 		}
@@ -97,7 +97,7 @@ func ModelFromEncoding(c *ColourEncoding) *ColourModel {
 	f := c.eotf()
 	m := &ColourModel{Grey: c.ColourSpace == CSGrey, Curves: [3]func(float64) float64{f, f, f}, M: identity3}
 	if !m.Grey {
-		w, p := c.whiteXY(), c.primariesXY()
+		w, p := c.WhiteXY(), c.PrimariesXY()
 		toTgt := adapt(xyToXYZ(xyD65), xyToXYZ(w)).mul(srgbToXYZ)
 		m.M = toTgt.inv().mul(rgbToXYZ(p[0], p[1], p[2], w))
 	}
@@ -108,6 +108,15 @@ func ModelFromEncoding(c *ColourEncoding) *ColourModel {
 // grey) ICC profile describes, as libjxl's encoder stores such profiles,
 // or nil if the profile has no exact enum equivalent.
 func EncodingFromICC(icc []byte) *ColourEncoding {
+	if t := iccTags(icc)["cicp"]; len(t) >= 12 && string(icc[16:20]) == "RGB " {
+		// the code points have priority over the rest of the profile
+		if c := EncodingFromCICP(t[8], t[9], t[10], t[11]); c != nil {
+			if ri := binary.BigEndian.Uint32(icc[64:]); ri <= 3 {
+				c.RenderingIntent = ri
+			}
+			return c
+		}
+	}
 	p := parseICC(icc)
 	if p == nil {
 		return nil

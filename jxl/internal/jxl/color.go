@@ -3,7 +3,6 @@
 package jxl
 
 import (
-	"bytes"
 	"encoding/binary"
 	"fmt"
 	"math"
@@ -67,7 +66,8 @@ var (
 	srgbP = [3][2]float64{{0.64, 0.33}, {0.30, 0.60}, {0.15, 0.06}}
 )
 
-func (c *ColourEncoding) whiteXY() [2]float64 {
+// WhiteXY returns the chromaticity of the white point.
+func (c *ColourEncoding) WhiteXY() [2]float64 {
 	switch c.WhitePoint {
 	case WPCustom:
 		return c.White
@@ -79,7 +79,8 @@ func (c *ColourEncoding) whiteXY() [2]float64 {
 	return xyD65
 }
 
-func (c *ColourEncoding) primariesXY() [3][2]float64 {
+// PrimariesXY returns the chromaticities of red, green and blue.
+func (c *ColourEncoding) PrimariesXY() [3][2]float64 {
 	switch c.Primaries {
 	case PrimCustom:
 		return [3][2]float64{c.Red, c.Green, c.Blue}
@@ -139,131 +140,6 @@ func (c *ColourEncoding) eotf() func(float64) float64 {
 		}
 		return math.Pow((v+0.055)/1.055, 2.4)
 	}
-}
-
-// ---------------------------------------------------------------- ICC writer
-
-type iccTag struct {
-	sig  string
-	data []byte
-}
-
-func s15(v float64) []byte {
-	b := make([]byte, 4)
-	binary.BigEndian.PutUint32(b, uint32(int32(math.Round(v*65536))))
-	return b
-}
-
-func xyzTag(v [3]float64) []byte {
-	b := []byte("XYZ \x00\x00\x00\x00")
-	for _, c := range v {
-		b = append(b, s15(c)...)
-	}
-	return b
-}
-
-func mlucTag(text string) []byte {
-	var b bytes.Buffer
-	b.WriteString("mluc\x00\x00\x00\x00")
-	binary.Write(&b, binary.BigEndian, uint32(1))
-	binary.Write(&b, binary.BigEndian, uint32(12))
-	b.WriteString("enUS")
-	binary.Write(&b, binary.BigEndian, uint32(len(text)*2))
-	binary.Write(&b, binary.BigEndian, uint32(28))
-	for _, r := range text {
-		binary.Write(&b, binary.BigEndian, uint16(r))
-	}
-	return b.Bytes()
-}
-
-// trcTag encodes a transfer curve as 'para' when possible, else 'curv'.
-func trcTag(c *ColourEncoding) []byte {
-	para := func(typ uint16, ps ...float64) []byte {
-		b := []byte("para\x00\x00\x00\x00")
-		b = binary.BigEndian.AppendUint16(b, typ)
-		b = append(b, 0, 0)
-		for _, p := range ps {
-			b = append(b, s15(p)...)
-		}
-		return b
-	}
-	switch c.TransferFunction {
-	case TFLinear:
-		return para(0, 1)
-	case TFGamma:
-		return para(0, 1/c.Gamma)
-	case TFSRGB:
-		return para(3, 2.4, 1/1.055, 0.055/1.055, 1/12.92, 0.04045)
-	case TF709:
-		return para(3, 1/0.45, 1/1.099, 0.099/1.099, 1/4.5, 0.081)
-	}
-	f := c.eotf()
-	const n = 4096
-	b := []byte("curv\x00\x00\x00\x00")
-	b = binary.BigEndian.AppendUint32(b, n)
-	for i := 0; i < n; i++ {
-		v := f(float64(i) / (n - 1))
-		b = binary.BigEndian.AppendUint16(b, uint16(math.Round(math.Min(math.Max(v, 0), 1)*65535)))
-	}
-	return b
-}
-
-func buildICC(colorSpace string, tags []iccTag) []byte {
-	hdr := make([]byte, 128)
-	copy(hdr[4:], "gjxl")
-	hdr[8], hdr[9] = 4, 0x30 // v4.3
-	copy(hdr[12:], "mntr")
-	copy(hdr[16:], colorSpace)
-	copy(hdr[20:], "XYZ ")
-	copy(hdr[36:], "acsp")
-	binary.BigEndian.PutUint32(hdr[64:], 1) // relative colorimetric
-	copy(hdr[68:], s15(0.9642))
-	copy(hdr[72:], s15(1.0))
-	copy(hdr[76:], s15(0.8249))
-	off := 128 + 4 + 12*len(tags)
-	table := binary.BigEndian.AppendUint32(nil, uint32(len(tags)))
-	var data []byte
-	for _, t := range tags {
-		for len(data)%4 != 0 {
-			data = append(data, 0)
-		}
-		table = append(table, t.sig...)
-		table = binary.BigEndian.AppendUint32(table, uint32(off+len(data)))
-		table = binary.BigEndian.AppendUint32(table, uint32(len(t.data)))
-		data = append(data, t.data...)
-	}
-	out := append(append(hdr, table...), data...)
-	binary.BigEndian.PutUint32(out, uint32(len(out)))
-	return out
-}
-
-// SynthesizeICC builds an ICC v4 profile describing an enum encoding.
-func SynthesizeICC(c *ColourEncoding) []byte {
-	wXYZ := xyToXYZ(c.whiteXY())
-	toD50 := adapt(wXYZ, xyToXYZ(xyD50))
-	chad := []byte("sf32\x00\x00\x00\x00")
-	for _, v := range toD50 {
-		chad = append(chad, s15(v)...)
-	}
-	trc := trcTag(c)
-	tags := []iccTag{
-		{"desc", mlucTag("gojxl " + c.describe())},
-		{"cprt", mlucTag("CC0")},
-		{"wtpt", xyzTag([3]float64{0.9642, 1, 0.8249})},
-		{"chad", chad},
-	}
-	if c.ColourSpace == CSGrey {
-		tags = append(tags, iccTag{"kTRC", trc})
-		return buildICC("GRAY", tags)
-	}
-	p := c.primariesXY()
-	m := toD50.mul(rgbToXYZ(p[0], p[1], p[2], c.whiteXY()))
-	tags = append(tags,
-		iccTag{"rXYZ", xyzTag([3]float64{m[0], m[3], m[6]})},
-		iccTag{"gXYZ", xyzTag([3]float64{m[1], m[4], m[7]})},
-		iccTag{"bXYZ", xyzTag([3]float64{m[2], m[5], m[8]})},
-		iccTag{"rTRC", trc}, iccTag{"gTRC", trc}, iccTag{"bTRC", trc})
-	return buildICC("RGB ", tags)
 }
 
 // String describes the encoding as jxlinfo does.
@@ -516,9 +392,11 @@ func sameCurve(f, g func(float64) float64) bool {
 // outputTarget describes the space XYB frames are converted to.
 type outputTarget struct {
 	srgb bool
-	m    mat3 // linear sRGB -> target linear RGB
-	grey bool
-	enc  func(float32) float32 // linear -> encoded
+	// linear leaves out the curve of the sRGB output
+	linear bool
+	m      mat3 // linear sRGB -> target linear RGB
+	grey   bool
+	enc    func(float32) float32 // linear -> encoded
 	// negative is the extension of enc to negative values
 	negative negativeRule
 	// enc3 are per channel curves when an ICC profile's differ (else nil)
@@ -558,14 +436,14 @@ func xybTarget(ih *ImageHeader, icc []byte) *outputTarget {
 	if c.isSRGB() || c.ColourSpace == CSXYB || c.ColourSpace == CSUnknown {
 		return &outputTarget{srgb: true}
 	}
-	t := &outputTarget{icc: SynthesizeICC(c), grey: c.ColourSpace == CSGrey}
-	wXYZ := xyToXYZ(c.whiteXY())
+	t := &outputTarget{grey: c.ColourSpace == CSGrey}
+	wXYZ := xyToXYZ(c.WhiteXY())
 	toTgt := adapt(xyToXYZ(xyD65), wXYZ).mul(srgbToXYZ)
 	if t.grey {
 		t.m = mat3{toTgt[3], toTgt[4], toTgt[5], toTgt[3], toTgt[4], toTgt[5], toTgt[3], toTgt[4], toTgt[5]}
 	} else {
-		p := c.primariesXY()
-		t.m = rgbToXYZ(p[0], p[1], p[2], c.whiteXY()).inv().mul(toTgt)
+		p := c.PrimariesXY()
+		t.m = rgbToXYZ(p[0], p[1], p[2], c.WhiteXY()).inv().mul(toTgt)
 	}
 	t.enc = tfFunc(c.TransferFunction, c.Gamma, ih.ToneMapping.IntensityTarget)
 	t.negative = negativeRuleOf(c.TransferFunction)
@@ -579,8 +457,8 @@ func xybTarget(ih *ImageHeader, icc []byte) *outputTarget {
 			if t.grey {
 				t.lum = [3]float32{0, 1, 0}
 			} else {
-				p := c.primariesXY()
-				m := rgbToXYZ(p[0], p[1], p[2], c.whiteXY())
+				p := c.PrimariesXY()
+				m := rgbToXYZ(p[0], p[1], p[2], c.WhiteXY())
 				t.lum = [3]float32{float32(m[3]), float32(m[4]), float32(m[5])}
 			}
 		}

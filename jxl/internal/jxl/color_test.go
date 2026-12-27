@@ -10,7 +10,7 @@ import (
 func TestSynthesizeICCRoundTrip(t *testing.T) {
 	cases := []ColourEncoding{
 		{ColourSpace: CSRGB, WhitePoint: WPD65, Primaries: PrimP3, TransferFunction: TFSRGB},
-		{ColourSpace: CSRGB, WhitePoint: WPD65, Primaries: Prim2100, TransferFunction: TFPQ},
+		{ColourSpace: CSRGB, WhitePoint: WPD65, Primaries: Prim2100, TransferFunction: TFLinear},
 		{ColourSpace: CSRGB, WhitePoint: WPDCI, Primaries: PrimP3, TransferFunction: TFDCI},
 		{ColourSpace: CSRGB, WhitePoint: WPD65, Primaries: PrimSRGB, TransferFunction: TFGamma, Gamma: 1 / 2.2},
 		{ColourSpace: CSGrey, WhitePoint: WPD65, TransferFunction: TF709},

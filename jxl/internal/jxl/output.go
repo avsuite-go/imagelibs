@@ -123,7 +123,7 @@ func newXYBConv(ih *ImageHeader, t *outputTarget) *xybConv {
 		}
 	} else {
 		tf := xybOutputTF(ih)
-		if tf == TFLinear {
+		if tf == TFLinear || t != nil && t.linear {
 			c.linear = true
 			return c
 		}
