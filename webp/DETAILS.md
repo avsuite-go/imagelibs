@@ -5,6 +5,7 @@
 | Part | Origin |
 | --- | --- |
 | Headers, `Demuxer`, `Mux` and `AnimationDecoder` | [libwebp](https://github.com/webmproject/libwebp) 1.6.0, commit `4fa21912`, directories `src/dec`, `src/demux` and `src/mux` |
+| `AnimationEncoder` | libwebp 1.6.0, `src/mux/anim_encode.c` |
 | `internal/lossless`, the encoder for lossless pictures | libwebp 1.6.0, directories `src/enc`, `src/dsp` and `src/utils` |
 | `internal/lossy`, the encoder for lossy pictures | libwebp 1.6.0, directories `src/enc` and `src/dsp` |
 | `internal/alpha`, the encoder for transparency | libwebp 1.6.0, `src/enc/alpha_enc.c`, `src/dsp/filters.c` and `src/utils` |
@@ -40,6 +41,14 @@ for {
 		break
 	}
 }
+
+// Make an animation from complete pictures.
+encoder, err := webp.NewAnimationEncoder(width, height, nil)
+for i, picture := range pictures {
+	err = encoder.Add(picture, 4*width, 100*i, options) // Each picture stays for 100 ms.
+}
+err = encoder.SetEnd(100 * len(pictures))
+file, err = encoder.Assemble()
 
 // Change the metadata.
 mux, err := webp.ReadMux(file)
@@ -99,6 +108,18 @@ These are the results of `BenchmarkEncodeLossless` with one thread, for a pictur
 
 Most of the time is in the calculation of entropy, in `statsOfSum` and `combinedShannonEntropy`.
 
+## The animation encoder
+
+`AnimationEncoder` makes the same file as libwebp, byte for byte. These are the steps for each picture:
+
+1. `canvas.shrink` finds the area that is different from the previous picture. If there is none, only the duration of the last frame increases.
+2. The encoder compares two disposals of the previous frame: keep its pixels, or remove them. `MinimizeSize` tries both. If not, the smaller area wins.
+3. Pixels that did not change become transparent, if the frame can be mixed with the pixels below it (`canBlend`). Such a frame needs less space.
+4. With `AllowMixed`, the number of colors selects lossless or lossy compression, or both.
+5. With `MaxKeyDistance`, the encoder also makes a key frame, and selects the best position for it later. For this reason, some frames wait in memory.
+
+`BenchmarkCompose` measures the speed. An animation with 10 pictures of 320x240 pixels needs approximately 0.1 seconds.
+
 ## Differences from libwebp
 
 - The order of the bytes in a pixel is always R, G, B, A. The color values are not multiplied with the alpha value.
@@ -107,6 +128,8 @@ Most of the time is in the calculation of entropy, in `statsOfSum` and `combined
 - `Mux` accepts more than one chunk with a name that the format does not define. libwebp accepts only one.
 - `EncodeOptions` has no fields for statistics, for a progress function, or for the compressed picture. `SmoothSegments`, `Dithering` and `SharpYUV` replace the bits of `preprocessing`.
 - A target size or a target signal-to-noise ratio needs a value of more than 1 for `Passes`, as in libwebp.
+- `AnimationEncoder.SetEnd` sets the end of the last picture. In libwebp, this is a call with the picture `NULL`. A nil value for `AnimationOptions` gives a transparent background color, and libwebp uses white. Most players ignore this color.
+- The function `WebPAnimEncoderRefineRect` is not available.
 - `Frame` numbers start with 0. In libwebp they start with 1.
 
 ## Tests
@@ -118,4 +141,6 @@ Use `make test-reference M=webp` to compare the module with the C library. `refe
 - `TestLosslessAgainstC` compresses synthetic pictures with all methods and different options. All files must be equal.
 - `TestLossyAgainstC` compresses synthetic pictures, as pixels and as planes, with all methods, all presets and random options. All files must be equal.
 - `TestLossyRoundTrip` and `TestTargetSize` examine the quality and the size of lossy files.
+- `TestComposeAgainstC` makes 192 random animations with different options. All files must be equal.
+- `TestComposeRoundTrip` decodes animations again. Each picture must appear at the correct time.
 - `TestLosslessRoundTrip` compresses pictures with the levels from 0 to 9 and decodes them again. All pixels must be equal.

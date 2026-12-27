@@ -21,6 +21,11 @@
  *             type float for the quality and the signal-to-noise ratio, and
  *             RGBA pixels or the planes Y, U, V and A. The answer is the file,
  *             or nothing after an error.
+ *   compose   The request has 10 numbers of the type int32, which are the
+ *             width, the height and the fields of AnimationOptions, a flag for
+ *             the end, and the timestamp of the end. For each picture, it has
+ *             a timestamp of the type int32 and a request for encode with
+ *             RGBA pixels. The answer is the file, or nothing after an error.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -163,70 +168,112 @@ static const uint8_t* load(const uint8_t* src, uint8_t* dst, int stride, int wid
   return src;
 }
 
-/* Compress one picture. */
-static void encode(const WebPData* request, Buffer* out) {
+/*
+ * Read a picture and its options. The function returns the end of the request,
+ * which can be before the end of the data.
+ */
+static const uint8_t* load_picture(const uint8_t* data, size_t size, WebPConfig* c, WebPPicture* p) {
   int32_t o[26];
   float f[2];
+  if (size < sizeof(o) + sizeof(f) || !WebPConfigInit(c) || !WebPPictureInit(p)) die("wrong request");
+  memcpy(o, data, sizeof(o));
+  memcpy(f, data + sizeof(o), sizeof(f));
+  data += sizeof(o) + sizeof(f);
+  p->width = o[0];
+  p->height = o[1];
+  p->use_argb = !o[2];
+  c->lossless = o[3];
+  c->method = o[4];
+  c->near_lossless = o[5];
+  c->exact = o[6];
+  c->target_size = o[7];
+  c->pass = o[8];
+  c->qmin = o[9];
+  c->qmax = o[10];
+  c->segments = o[11];
+  c->sns_strength = o[12];
+  c->preprocessing = o[13];
+  c->filter_strength = o[14];
+  c->filter_sharpness = o[15];
+  c->filter_type = o[16];
+  c->autofilter = o[17];
+  c->use_sharp_yuv = o[18];
+  c->alpha_compression = o[19];
+  c->alpha_filtering = o[20];
+  c->alpha_quality = o[21];
+  c->partitions = o[22];
+  c->partition_limit = o[23];
+  c->emulate_jpeg_size = o[24];
+  c->low_memory = o[25];
+  c->quality = f[0];
+  c->target_PSNR = f[1];
+  if (p->use_argb) {
+    if (!WebPPictureImportRGBA(p, data, 4 * p->width)) die("no pixels");
+    return data + (size_t)4 * p->width * p->height;
+  }
+  p->colorspace = WEBP_YUV420A;
+  if (!WebPPictureAlloc(p)) die("no planes");
+  data = load(data, p->y, p->y_stride, p->width, p->height);
+  data = load(data, p->u, p->uv_stride, (p->width + 1) / 2, (p->height + 1) / 2);
+  data = load(data, p->v, p->uv_stride, (p->width + 1) / 2, (p->height + 1) / 2);
+  return load(data, p->a, p->a_stride, p->width, p->height);
+}
+
+/* Compress one picture. */
+static void encode(const WebPData* request, Buffer* out) {
   WebPConfig c;
   WebPPicture p;
   WebPMemoryWriter w;
-  const uint8_t* data = request->bytes + sizeof(o) + sizeof(f);
-  if (request->size < sizeof(o) + sizeof(f) || !WebPConfigInit(&c) || !WebPPictureInit(&p)) die("wrong request");
-  memcpy(o, request->bytes, sizeof(o));
-  memcpy(f, request->bytes + sizeof(o), sizeof(f));
-  p.width = o[0];
-  p.height = o[1];
-  p.use_argb = !o[2];
-  c.lossless = o[3];
-  c.method = o[4];
-  c.near_lossless = o[5];
-  c.exact = o[6];
-  c.target_size = o[7];
-  c.pass = o[8];
-  c.qmin = o[9];
-  c.qmax = o[10];
-  c.segments = o[11];
-  c.sns_strength = o[12];
-  c.preprocessing = o[13];
-  c.filter_strength = o[14];
-  c.filter_sharpness = o[15];
-  c.filter_type = o[16];
-  c.autofilter = o[17];
-  c.use_sharp_yuv = o[18];
-  c.alpha_compression = o[19];
-  c.alpha_filtering = o[20];
-  c.alpha_quality = o[21];
-  c.partitions = o[22];
-  c.partition_limit = o[23];
-  c.emulate_jpeg_size = o[24];
-  c.low_memory = o[25];
-  c.quality = f[0];
-  c.target_PSNR = f[1];
+  if (load_picture(request->bytes, request->size, &c, &p) != request->bytes + request->size) {
+    die("wrong number of pixels");
+  }
   p.writer = WebPMemoryWrite;
   p.custom_ptr = &w;
   WebPMemoryWriterInit(&w);
-  if (p.use_argb) {
-    if (!WebPPictureImportRGBA(&p, data, 4 * p.width)) die("no pixels");
-    data += (size_t)4 * p.width * p.height;
-  } else {
-    p.colorspace = WEBP_YUV420A;
-    if (!WebPPictureAlloc(&p)) die("no planes");
-    data = load(data, p.y, p.y_stride, p.width, p.height);
-    data = load(data, p.u, p.uv_stride, (p.width + 1) / 2, (p.height + 1) / 2);
-    data = load(data, p.v, p.uv_stride, (p.width + 1) / 2, (p.height + 1) / 2);
-    data = load(data, p.a, p.a_stride, p.width, p.height);
-  }
-  if (data != request->bytes + request->size) die("wrong number of pixels");
   if (WebPEncode(&c, &p)) append(out, w.mem, w.size);
   WebPMemoryWriterClear(&w);
   WebPPictureFree(&p);
+}
+
+/* Make an animation from pictures. */
+static void compose(const WebPData* request, Buffer* out) {
+  int32_t o[10], timestamp;
+  WebPAnimEncoderOptions options;
+  WebPAnimEncoder* e;
+  WebPData file = {0};
+  const uint8_t* data = request->bytes + sizeof(o);
+  const uint8_t* const end = request->bytes + request->size;
+  int ok = 1;
+  if (request->size < sizeof(o) || !WebPAnimEncoderOptionsInit(&options)) die("wrong request");
+  memcpy(o, request->bytes, sizeof(o));
+  options.anim_params.bgcolor = o[2];
+  options.anim_params.loop_count = o[3];
+  options.minimize_size = o[4];
+  options.allow_mixed = o[5];
+  options.kmin = o[6];
+  options.kmax = o[7];
+  e = WebPAnimEncoderNew(o[0], o[1], &options);
+  if (e == NULL) die("no animation");
+  while (ok && data < end) {
+    WebPConfig c;
+    WebPPicture p;
+    memcpy(&timestamp, data, sizeof(timestamp));
+    data += sizeof(timestamp);
+    data = load_picture(data, end - data, &c, &p);
+    ok = WebPAnimEncoderAdd(e, &p, timestamp, &c);
+    WebPPictureFree(&p);
+  }
+  if (ok && o[8]) ok = WebPAnimEncoderAdd(e, NULL, o[9], NULL);
+  if (ok && WebPAnimEncoderAssemble(e, &file)) append(out, file.bytes, file.size);
+  WebPDataClear(&file);
+  WebPAnimEncoderDelete(e);
 }
 
 static const struct {
   const char* name;
   void (*run)(const WebPData* request, Buffer* out);
 } commands[] = {{"demux", demux}, {"mux", mux}, {"animate", animate},
-                {"decode", decode}, {"encode", encode}};
+                {"decode", decode}, {"encode", encode}, {"compose", compose}};
 
 int main(int argc, char** argv) {
   void (*run)(const WebPData*, Buffer*) = NULL;
