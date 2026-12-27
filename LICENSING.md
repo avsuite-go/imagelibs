@@ -5,6 +5,7 @@ Each directory with a library is a separate Go module, and has the licence of th
 | Module | Origin | Licence | Text |
 | --- | --- | --- | --- |
 | `jpeg` | libjpeg-turbo | IJG and BSD-3-Clause | [jpeg/LICENSE](jpeg/LICENSE), [jpeg/README.ijg](jpeg/README.ijg) |
+| `jxl` | libjxl, gojxl and Brotli | BSD (3 clauses) and MIT | [jxl/LICENSE](jxl/LICENSE) |
 | `lcms` | Little CMS, golittlecms and Arm Optimized Routines | MIT | [lcms/LICENSE](lcms/LICENSE) |
 | `webp` | libwebp | BSD-3-Clause, with a grant of patents | [webp/LICENSE](webp/LICENSE), [webp/PATENTS](webp/PATENTS) |
 | `tools` | Written for this repository | MIT | [tools/LICENSE](tools/LICENSE) |
