@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Build the C version of OpenJPEG and the program that the tests compare the module with.
+#
+# Usage: openjpeg/reference.sh OUTPUT_DIR
+#
+# OUTPUT_DIR receives bin/oracle, which encodes and decodes pictures with the C library.
+set -euo pipefail
+
+readonly VERSION=2.5.4
+readonly CHECKSUM=a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e27188a
+readonly URL=https://github.com/uclouvain/openjpeg/archive/refs/tags/v$VERSION.tar.gz
+# This option prevents fused operations, which give different results on ARM.
+readonly FLAGS=-ffp-contract=off
+
+output=${1:?usage: reference.sh OUTPUT_DIR}
+output=$(cd "$output" && pwd)
+source=$(cd "$(dirname "$0")" && pwd)/reference
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+curl --fail --silent --show-error --location --retry 5 --output "$work/source.tar.gz" "$URL"
+echo "$CHECKSUM  $work/source.tar.gz" | sha256sum --check --quiet
+mkdir "$work/source"
+tar -xzf "$work/source.tar.gz" -C "$work/source" --strip-components 1
+
+cmake -S "$work/source" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBUILD_CODEC=OFF \
+    -DCMAKE_C_FLAGS="$FLAGS" -DCMAKE_INSTALL_PREFIX="$work/install" -DCMAKE_INSTALL_LIBDIR=lib > "$work/log"
+cmake --build "$work/build" --parallel "$(nproc)" --target install >> "$work/log"
+
+mkdir -p "$output/bin"
+cc -O2 "$FLAGS" -Wall -I"$work/install/include/openjpeg-${VERSION%.*}" "$source/oracle.c" \
+    "$work/install/lib/libopenjp2.a" -lm -lpthread -o "$output/bin/oracle"
