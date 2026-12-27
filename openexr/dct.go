@@ -79,8 +79,10 @@ func (b *block) fill(v float32) {
 
 // inverseRow transforms one row.
 func inverseRow(r *[8]float32) {
-	x0, x4 := r[0]*cos4, r[4]*cos4
-	c2, f2, c6, f6 := r[2]*cos2, r[2]*cos6, r[6]*cos2, r[6]*cos6
+	// The conversions prevent instructions that do a multiplication and an addition with one rounding.
+	x0, x4 := float32(r[0]*cos4), float32(r[4]*cos4)
+	c2, f2 := float32(r[2]*cos2), float32(r[2]*cos6)
+	c6, f6 := float32(r[6]*cos2), float32(r[6]*cos6)
 	x1, x3, x5, x7 := r[1], r[3], r[5], r[7]
 
 	even0 := float32(x0+c2) + float32(x4+f6)
@@ -101,7 +103,7 @@ func inverseRow(r *[8]float32) {
 
 // inverseColumn transforms one column. The next row is 8 elements after a row.
 func inverseColumn(c *[57]float32) {
-	x0, x4 := c[0]*cos4, c[32]*cos4
+	x0, x4 := float32(c[0]*cos4), float32(c[32]*cos4)
 	x1, x2, x3, x5, x6, x7 := c[8], c[16], c[24], c[40], c[48], c[56]
 
 	odd0 := float32(float32(x1*cos1)+float32(x3*cos3)) + float32(float32(x5*cos5)+float32(x7*cos7))
