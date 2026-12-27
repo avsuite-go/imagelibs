@@ -1,0 +1,36 @@
+name: Test a module
+description: Examine and test the packages of one module, and compare them with the C library.
+inputs:
+  module:
+    description: The directory of the module.
+    required: true
+  packages:
+    description: The packages to test, with a space between them.
+    required: true
+  reference:
+    description: Set to "true" if the module has a script that builds the C library.
+    required: true
+runs:
+  using: composite
+  steps:
+    - if: inputs.reference == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .reference/${{ inputs.module }}
+        key: reference-${{ inputs.module }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/reference.sh', inputs.module)) }}
+    - if: inputs.reference == 'true'
+      shell: bash
+      env:
+        MODULE: ${{ inputs.module }}
+      run: scripts/reference.sh "$MODULE"
+    - shell: bash
+      env:
+        MODULE: ${{ inputs.module }}
+        PACKAGES: ${{ inputs.packages }}
+        IMAGELIBS_REFERENCE: ${{ inputs.reference == 'true' && format('{0}/.reference', github.workspace) || '' }}
+      run: |
+        read -ra packages <<< "$PACKAGES"
+        go vet "${packages[@]}"
+        go test "${packages[@]}"
+        # Other projects use the module without go.work, so its go.mod file must be complete.
+        cd "$MODULE" && GOWORK=off go build ./...
