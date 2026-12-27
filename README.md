@@ -1,6 +1,6 @@
 # imagelibs
 
-This repository has Go versions of the image libraries that many programs use. They need no C compiler and no installed libraries.
+This repository has Go versions of the image and font libraries that many programs use. They need no C compiler and no installed libraries.
 
 [ffmpeg-go](https://github.com/avsuite-go/ffmpeg) and [PictureMagic](https://github.com/avsuite-go/picturemagic) use these libraries, and you can use them in your own Go programs.
 
@@ -12,6 +12,7 @@ All libraries are ready to use. The project is new, so their functions can still
 
 | Library | Use |
 | --- | --- |
+| [FreeType](freetype/README.md) | Fonts and letters |
 | [libwebp](webp/README.md) | WebP pictures and animations |
 | [Little CMS](lcms/README.md) | Color profiles |
 | [libjpeg-turbo](jpeg/README.md) | JPEG pictures |
