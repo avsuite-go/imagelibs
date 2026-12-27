@@ -1,9 +1,12 @@
 // Package cmath has the functions pow, exp and log of Arm Optimized Routines. The C libraries glibc and musl use
 // the same algorithms.
 //
-// The functions of the Go package math round some results differently from C. A color transform can then differ
-// from the C version of Little CMS by one step. These functions also give the same result on all processors:
-// an explicit conversion to float64 prevents the fusion of a multiplication and an addition.
+// The functions of the Go package math round some results differently from C. The results of a library can then differ
+// from the C version. These functions also give the same result on all processors: an explicit conversion to float64
+// prevents the fusion of a multiplication and an addition.
+//
+// The modules of this repository do not import each other, thus more than one of them has this package. The command
+// modcheck makes sure that all copies are equal.
 //
 // Ported from Arm Optimized Routines v24.01: math/pow.c, math/exp.c and math/log.c, for processors without fused
 // operations.
