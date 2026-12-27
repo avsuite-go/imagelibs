@@ -51,7 +51,9 @@ type Decoder struct {
 	// XYB images directly, others by converting their samples; PQ and HLG
 	// images keep their space.
 	ForceSRGB bool
-	capture   *JPEGCoeffs
+	// Linear leaves out the sRGB curve of XYB images when ForceSRGB is set.
+	Linear  bool
+	capture *JPEGCoeffs
 }
 
 // CMYK returns the CMYK -> sRGB transform, or nil for non-CMYK images (or
@@ -75,7 +77,7 @@ func (d *Decoder) OutputTarget() *outputTarget {
 			}
 			return d.sdrTarget
 		}
-		return &outputTarget{srgb: true}
+		return &outputTarget{srgb: true, linear: d.Linear}
 	}
 	if !d.targetDone {
 		d.target = xybTarget(d.Header, d.ICC)
@@ -124,23 +126,39 @@ func (d *Decoder) hdr() bool {
 	return !c.WantICC && (c.TransferFunction == TFPQ || c.TransferFunction == TFHLG)
 }
 
+// OutputColour returns the encoding of the decoded pixels, or nil if only an
+// ICC profile describes them.
+func (d *Decoder) OutputColour() *ColourEncoding {
+	c := &d.Header.Colour
+	xyb := d.Header.XYBEncoded
+	srgb := d.ForceSRGB && (xyb || d.SRGBConverter() != nil) // converted on request
+	// XYB images also become sRGB if their space or profile is not usable, and CMYK images always do
+	srgb = srgb || xyb && (c.WantICC && d.OutputTarget().icc == nil || c.ColourSpace > CSGrey)
+	srgb = srgb || c.WantICC && d.CMYK() != nil
+	switch {
+	case srgb:
+		converted := defaultColourEncoding()
+		if d.Header.IsGrey() {
+			converted.ColourSpace = CSGrey
+		}
+		if xyb && d.OutputTarget().linear {
+			converted.TransferFunction = TFLinear
+		}
+		return &converted
+	case c.WantICC:
+		return nil
+	}
+	return c
+}
+
 // OutputICC returns the ICC profile describing decoded pixels, or nil when
 // they are plain sRGB.
 func (d *Decoder) OutputICC() []byte {
-	if d.ForceSRGB && (d.Header.XYBEncoded || d.SRGBConverter() != nil) {
-		return nil
-	}
-	if d.Header.XYBEncoded {
-		return d.OutputTarget().icc
-	}
-	if d.Header.Colour.WantICC {
-		if d.CMYK() != nil {
-			return nil // rendered to sRGB
-		}
+	c := d.OutputColour()
+	switch {
+	case c == nil:
 		return d.ICC
-	}
-	c := &d.Header.Colour
-	if c.isSRGB() || c.ColourSpace == CSUnknown || c.ColourSpace == CSXYB {
+	case c.isSRGB():
 		return nil
 	}
 	return SynthesizeICC(c)

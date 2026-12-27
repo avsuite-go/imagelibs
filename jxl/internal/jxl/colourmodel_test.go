@@ -24,20 +24,22 @@ var testEncodings = []ColourEncoding{
 }
 
 func TestEncodingFromSynthesizedICC(t *testing.T) {
-	for _, c := range testEncodings {
+	hdr := []ColourEncoding{
+		{ColourSpace: CSRGB, WhitePoint: WPD65, Primaries: Prim2100, TransferFunction: TFPQ, RenderingIntent: 1},
+		{ColourSpace: CSRGB, WhitePoint: WPD65, Primaries: PrimP3, TransferFunction: TFHLG, RenderingIntent: 2},
+	}
+	for _, want := range append(hdr, testEncodings...) {
+		c := want
 		icc := SynthesizeICC(&c)
-		// the synthesised profiles carry the relative intent
-		want := c
-		want.RenderingIntent = 0
 		got := EncodingFromICC(icc)
 		if got == nil {
 			t.Errorf("%s: no enum found", c.describe())
 			continue
 		}
 		g := *got
-		g.RenderingIntent = 0
 		near := func(a, b [2]float64) bool { return math.Abs(a[0]-b[0]) < 1e-4 && math.Abs(a[1]-b[1]) < 1e-4 }
 		if g.ColourSpace != want.ColourSpace || g.WhitePoint != want.WhitePoint || g.TransferFunction != want.TransferFunction ||
+			g.RenderingIntent != want.RenderingIntent ||
 			want.ColourSpace != CSGrey && g.Primaries != want.Primaries ||
 			!near(g.White, want.White) || !near(g.Red, want.Red) || !near(g.Green, want.Green) || !near(g.Blue, want.Blue) ||
 			math.Abs(g.Gamma-want.Gamma) > 1e-5 {

@@ -272,3 +272,41 @@ func TestOptions(t *testing.T) {
 		t.Errorf("error %v, expected ErrFormat", err)
 	}
 }
+
+// TestLinear compares linear samples with sRGB samples, and reads the encoding and the profile.
+func TestLinear(t *testing.T) {
+	toLinear := func(v float64) float64 {
+		if v <= 0.04045 {
+			return v / 12.92
+		}
+		return math.Pow((v+0.055)/1.055, 2.4)
+	}
+	for _, format := range []PixelFormat{{Channels: 1, Type: Float32}, {Channels: 3, Type: Float32}} {
+		p := synthetic(70, 60, format, 32, 1)
+		file := p.encode(t, p.options(1, 3))
+		want, err := decodePicture(file, DecodeOptions{SRGB: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := decodePicture(file, DecodeOptions{SRGB: true, Linear: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, v := range want.frames[0] {
+			if v > 0 && math.Abs(float64(got.frames[0][i])-toLinear(float64(v))) > 1e-4 {
+				t.Fatalf("%v, sample %d: %v is not the linear value of %v", format, i, got.frames[0][i], v)
+			}
+		}
+		decoder, err := NewDecoder(file, DecodeOptions{SRGB: true, Linear: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := decoder.Encoding()
+		if e == nil || e.Transfer != 8 || e.Gamma != 0 || e.Intent != Relative || e.White != [2]float64{0.3127, 0.329} {
+			t.Errorf("%v: the encoding is %+v", format, e)
+		}
+		if decoder.Profile() == nil {
+			t.Errorf("%v: there is no profile", format)
+		}
+	}
+}

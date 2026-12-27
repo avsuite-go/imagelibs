@@ -121,6 +121,31 @@ type ColorSpace struct {
 	Transfer uint8
 }
 
+// Encoding describes a color space with numbers.
+type Encoding struct {
+	// White is the chromaticity of the white point.
+	White [2]float64
+	// Red, Green and Blue are the chromaticities of the primaries. They have no function for gray images.
+	Red, Green, Blue [2]float64
+	// Transfer is the code point for the transfer characteristics, as in ColorSpace. It is 0 if Gamma is not 0, and
+	// 2 if the transfer characteristics are not known.
+	Transfer uint8
+	// Gamma is the exponent that changes linear light to samples, for example 0.45455. It is 0 for other functions.
+	Gamma float64
+	// Intent is the rendering intent.
+	Intent Intent
+}
+
+// Intent is a rendering intent. The numbers are those of ICC profiles.
+type Intent uint8
+
+const (
+	Perceptual Intent = iota
+	Relative
+	Saturation
+	Absolute
+)
+
 // Animation describes the time base of an animation.
 type Animation struct {
 	// TicksNumerator and TicksDenominator are the number of ticks per second. The unit of durations is one tick.

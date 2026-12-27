@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/avsuite-go/imagelibs/jxl/internal/jxl"
 )
 
 // reference runs the program jxlref, which uses libjxl. It skips the test if the program is not available.
@@ -299,6 +301,54 @@ func TestConformance(t *testing.T) {
 				t.Error("the difference is too large")
 			}
 		})
+	}
+}
+
+// TestProfileReference compares the ICC profiles for the decoded samples with those of libjxl.
+func TestProfileReference(t *testing.T) {
+	space := func(primaries, transfer uint8) ColorSpace {
+		return ColorSpace{Primaries: primaries, Transfer: transfer}
+	}
+	// The encoder stores these profiles as numbers.
+	custom := func(gamma, white, red, green, blue float64) ColorSpace {
+		return ColorSpace{ICC: jxl.SynthesizeICC(&jxl.ColourEncoding{
+			ColourSpace: jxl.CSRGB, WhitePoint: jxl.WPCustom, White: [2]float64{white, 0.36}, Primaries: jxl.PrimCustom,
+			Red: [2]float64{red, 0.3}, Green: [2]float64{green, 0.65}, Blue: [2]float64{blue, 0.07},
+			TransferFunction: jxl.TFGamma, Gamma: gamma, RenderingIntent: 2,
+		})}
+	}
+	spaces := []ColorSpace{{}, custom(0.5, 0.35, 0.66, 0.27, 0.15), custom(0.4, 0.31, 0.7, 0.2, 0.14)}
+	for _, primaries := range []uint8{1, 9, 11, 12} {
+		for _, transfer := range []uint8{1, 4, 5, 8, 13, 16, 17, 18} {
+			spaces = append(spaces, space(primaries, transfer))
+		}
+	}
+	for _, color := range spaces {
+		for channels := 1; channels <= 3; channels += 2 {
+			if channels == 1 && color.ICC != nil {
+				continue
+			}
+			name := fmt.Sprintf("primaries %d, transfer %d, %d channels", color.Primaries, color.Transfer, channels)
+			var file bytes.Buffer
+			pixels := make([]byte, 8*8*channels)
+			err := Encode(&file, Image{Pixels: pixels, Stride: 8 * channels}, EncodeOptions{
+				Width: 8, Height: 8, Format: PixelFormat{Channels: channels}, Color: color,
+			})
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			decoder, err := NewDecoder(file.Bytes(), DecodeOptions{})
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if decoder.Encoding() == nil {
+				t.Errorf("%s: there is no encoding", name)
+			}
+			if want := referenceDecode(t, file.Bytes()).icc; !bytes.Equal(decoder.Profile(), want) {
+				t.Errorf("%s: the profile has %d bytes and is different from that of libjxl with %d bytes",
+					name, len(decoder.Profile()), len(want))
+			}
+		}
 	}
 }
 
