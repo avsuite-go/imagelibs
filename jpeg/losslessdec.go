@@ -87,15 +87,7 @@ func (l *losslessDecoder[S]) resetPrediction() {
 // decodeRow implements rowDecoder.
 func (l *losslessDecoder[S]) decodeRow(row int) error {
 	s := &l.r.scan
-	last := row == l.d.imcuRows-1
-	mcuRows := 1
-	if len(s.comps) == 1 {
-		mcuRows = s.comps[0].V
-		if last {
-			mcuRows = s.comps[0].lastHeight
-		}
-	}
-	for y := range mcuRows {
+	for y := range l.d.mcuRows(s, row) {
 		if s.restart != 0 {
 			if l.untilRows == 0 {
 				l.restart()
@@ -107,12 +99,8 @@ func (l *losslessDecoder[S]) decodeRow(row int) error {
 		l.readDifferences(y)
 	}
 	for _, c := range s.comps {
-		rows := c.V
-		if last {
-			rows = c.lastHeight
-		}
 		r := &l.rows[c.index]
-		for y := range rows {
+		for y := range l.d.blockRows(c, row) {
 			r.addPrediction(r.diff[y*r.stride:], s)
 			dst := l.planes[c.index].at(0, row*c.V+y)
 			for x, v := range r.above {

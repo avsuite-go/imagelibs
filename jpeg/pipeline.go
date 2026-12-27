@@ -252,14 +252,7 @@ func (b *directBlocks[S]) decodeRow(row int) error {
 	for i := range blocks {
 		blocks[i] = &b.coefs[i]
 	}
-	mcuRows := 1
-	if len(s.comps) == 1 {
-		mcuRows = s.comps[0].V
-		if last {
-			mcuRows = s.comps[0].lastHeight
-		}
-	}
-	for yOffset := range mcuRows {
+	for yOffset := range d.mcuRows(s, row) {
 		for mcu := range s.mcusPerRow {
 			clear(b.coefs[:s.blocks])
 			if !d.reader.insufficient {
@@ -304,9 +297,7 @@ func (b *directBlocks[S]) transformMCU(c *component, blocks []block, row, yOffse
 // decodeCoefficients decodes all scans and stores the coefficients.
 func (d *Decoder) decodeCoefficients() error {
 	for i := range d.reader.comps {
-		c := &d.reader.comps[i]
-		c.coefW = roundUp(c.blocksW, c.H)
-		c.coefs = make([]block, c.coefW*c.V*d.imcuRows)
+		d.reader.comps[i].allocate(d.imcuRows)
 	}
 	for more := true; more; {
 		for row := range d.imcuRows {
@@ -327,30 +318,13 @@ func (d *Decoder) decodeCoefficients() error {
 // Parameters: row is the number of the iMCU row.
 func (d *Decoder) decodeScanRow(row int) error {
 	s := &d.reader.scan
-	mcuRows := 1
-	if len(s.comps) == 1 {
-		mcuRows = s.comps[0].V
-		if row == d.imcuRows-1 {
-			mcuRows = s.comps[0].lastHeight
-		}
-	}
 	var blocks [maxBlocksInMCU]*block
-	for yOffset := range mcuRows {
-		for mcu := range s.mcusPerRow {
-			n := 0
-			for _, c := range s.comps {
-				for y := range c.mcuH {
-					line := c.coefs[(row*c.V+yOffset+y)*c.coefW+mcu*c.mcuW:]
-					for x := range c.mcuW {
-						blocks[n] = &line[x]
-						n++
-					}
-				}
-			}
+	for y := range d.mcuRows(s, row) {
+		for x := range s.mcusPerRow {
 			if !d.reader.insufficient {
 				d.lastGood = row
 			}
-			if err := d.entropy.decodeMCU(blocks[:n]); err != nil {
+			if err := d.entropy.decodeMCU(s.mcu(&blocks, row, y, x)); err != nil {
 				return err
 			}
 		}
@@ -383,16 +357,13 @@ func (b *storedBlocks[S]) decodeRow(row int) error {
 			continue
 		}
 		p, t := &b.planes[i], b.idct[i]
-		rows := c.V
-		if row == b.d.imcuRows-1 {
-			rows = (c.blocksH-1)%c.V + 1
-		}
+		rows := b.d.blockRows(c, row)
 		for y := range rows {
 			dst := p.at(0, (row*c.V+y)*c.idctSize)
 			if b.smoother != nil {
 				b.smoother.start(c, row, y, rows)
 			}
-			line := c.coefs[(row*c.V+y)*c.coefW:][:c.blocksW]
+			line := c.line(0, row*c.V+y)[:c.blocksW]
 			for x := range line {
 				coef := &line[x]
 				if b.smoother != nil {

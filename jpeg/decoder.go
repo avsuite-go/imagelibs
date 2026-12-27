@@ -54,47 +54,26 @@ type OutputFormat struct {
 	Palette [][]uint16
 }
 
-// component holds the data of one component while the decoder operates.
-type component struct {
-	Component
-	index            int
-	dcTable, acTable int
-	idctSize         int         // width and height of the output of one block, 1 to 16
-	blocksW, blocksH int         // size of the component in blocks (lossless: in samples)
-	width, height    int         // size of the component in samples after the inverse transform
-	quant            *QuantTable // copy of the table at the first scan of the component
-	needed           bool        // the output depends on this component
-
-	// Layout of the component in the current scan.
-	mcuW, mcuH               int // size of the part of an MCU in blocks
-	lastColWidth, lastHeight int // number of real blocks in the last MCU of a row and in the last MCU row
-
-	coefs    []block // all coefficients of a picture with more than one scan
-	coefW    int     // number of blocks in a row of coefs
-	coefBits *[2][blockSize]int
-}
-
 // Decoder reads one JPEG picture. Call ReadHeader, Start, ReadRows and Finish in this sequence.
 type Decoder struct {
 	// OnWarning gets a text for each problem that does not stop the decoder. It can be nil.
 	OnWarning func(text string)
 
-	reader     headerReader
-	state      decoderState
-	opts       DecodeOptions
-	maxH, maxV int
-	minIDCT    int // smallest output size of a block
-	imcuRows   int // number of rows of interleaved MCUs
-	multiScan  bool
-	atEnd      bool           // the EOI marker was read
-	entropy    entropyDecoder // not used for lossless pictures
-	starter    scanStarter
-	lastGood   int // last iMCU row without missing data
-	output     OutputFormat
-	rows8      rowSource[uint8]  // source of the rows for 8 or fewer bits
-	rows16     rowSource[uint16] // source of the rows for more than 8 bits
-	nextRow    int
-	err        error
+	reader headerReader
+	state  decoderState
+	opts   DecodeOptions
+	geometry
+	minIDCT   int // smallest output size of a block
+	multiScan bool
+	atEnd     bool           // the EOI marker was read
+	entropy   entropyDecoder // not used for lossless pictures
+	starter   scanStarter
+	lastGood  int // last iMCU row without missing data
+	output    OutputFormat
+	rows8     rowSource[uint8]  // source of the rows for 8 or fewer bits
+	rows16    rowSource[uint16] // source of the rows for more than 8 bits
+	nextRow   int
+	err       error
 }
 
 // decoderState is the progress of a Decoder.
@@ -187,14 +166,6 @@ func (d *Decoder) readHeader() error {
 	return nil
 }
 
-// dataUnit returns the width and height of the smallest unit of compressed data: a block, or a sample if lossless.
-func (d *Decoder) dataUnit() int {
-	if d.reader.header.Lossless {
-		return 1
-	}
-	return dctSize
-}
-
 // setupFrame examines the frame header and calculates the size of each component.
 func (d *Decoder) setupFrame() error {
 	h := &d.reader.header
@@ -208,59 +179,22 @@ func (d *Decoder) setupFrame() error {
 	if len(h.Components) > maxComponents {
 		return formatErrorf("too many components: %d", len(h.Components))
 	}
-	d.maxH, d.maxV = 1, 1
-	for _, c := range h.Components {
-		if c.H < 1 || c.H > maxSampFactor || c.V < 1 || c.V > maxSampFactor {
-			return FormatError("incorrect sampling factors")
-		}
-		d.maxH, d.maxV = max(d.maxH, c.H), max(d.maxV, c.V)
+	d.width, d.height, d.unit = h.Width, h.Height, dctSize
+	if h.Lossless {
+		d.unit = 1
 	}
-	unit := d.dataUnit()
-	for i := range d.reader.comps {
-		c := &d.reader.comps[i]
-		c.blocksW = ceilDiv(h.Width*c.H, d.maxH*unit)
-		c.blocksH = ceilDiv(h.Height*c.V, d.maxV*unit)
+	if err := d.measure(d.reader.comps); err != nil {
+		return err
 	}
-	d.imcuRows = ceilDiv(h.Height, d.maxV*unit)
 	d.multiScan = len(d.reader.scan.comps) < len(h.Components) || h.Progressive
-	return nil
-}
-
-// setupScan calculates the layout of the MCUs in the current scan.
-func (d *Decoder) setupScan() error {
-	h, s := &d.reader.header, &d.reader.scan
-	s.restart = h.RestartInterval
-	s.progress, s.precision = h.Progressive, h.Precision
-	if len(s.comps) == 1 {
-		c := s.comps[0]
-		s.mcusPerRow, s.mcuRows = c.blocksW, c.blocksH
-		c.mcuW, c.mcuH, c.lastColWidth = 1, 1, 1
-		c.lastHeight = (c.blocksH-1)%c.V + 1
-		s.blocks, s.owner[0] = 1, 0
-		return nil
-	}
-	unit := d.dataUnit()
-	s.mcusPerRow = ceilDiv(h.Width, d.maxH*unit)
-	s.mcuRows = ceilDiv(h.Height, d.maxV*unit)
-	s.blocks = 0
-	for i, c := range s.comps {
-		c.mcuW, c.mcuH = c.H, c.V
-		c.lastColWidth = (c.blocksW-1)%c.H + 1
-		c.lastHeight = (c.blocksH-1)%c.V + 1
-		if s.blocks+c.H*c.V > maxBlocksInMCU {
-			return FormatError("too many blocks in an MCU")
-		}
-		for range c.H * c.V {
-			s.owner[s.blocks] = i
-			s.blocks++
-		}
-	}
 	return nil
 }
 
 // startScan prepares all parts for the current scan.
 func (d *Decoder) startScan() error {
-	if err := d.setupScan(); err != nil {
+	h, s := &d.reader.header, &d.reader.scan
+	s.restart, s.progress, s.precision = h.RestartInterval, h.Progressive, h.Precision
+	if err := d.layout(s); err != nil {
 		return err
 	}
 	if !d.reader.header.Lossless {
@@ -393,7 +327,7 @@ func (d *Decoder) setupOutput() error {
 	if o.ScaleNum < 0 || o.ScaleDenom < 0 || (o.ScaleNum == 0) != (o.ScaleDenom == 0) {
 		return UsageError("incorrect scale")
 	}
-	unit := d.dataUnit()
+	unit := d.unit
 	d.minIDCT = unit
 	if !h.Lossless && o.ScaleNum > 0 {
 		for d.minIDCT = 1; d.minIDCT < 2*dctSize && o.ScaleNum*dctSize > o.ScaleDenom*d.minIDCT; d.minIDCT++ {

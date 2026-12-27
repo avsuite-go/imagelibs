@@ -147,7 +147,7 @@ func (s *smoother) start(c *component, row, y, rows int) {
 		s.wide = s.wide && bits == -1
 	}
 	line := func(offset int) []block {
-		return c.coefs[(row*c.V+y+offset)*c.coefW:][:c.blocksW]
+		return c.line(0, row*c.V+y+offset)[:c.blocksW]
 	}
 	// These numbers are not exact in the last iMCU row if it has fewer rows. The C library does the same.
 	pos, total := row*rows+y, rows*s.d.imcuRows

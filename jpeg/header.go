@@ -38,20 +38,6 @@ type headerReader struct {
 	numScan int // number of scan headers so far
 }
 
-// scan holds the parameters of the current scan.
-type scan struct {
-	comps      []*component
-	ss, se     int // first and last coefficient, or the predictor of a lossless scan
-	ah, al     int // high and low bit of the successive approximation
-	mcusPerRow int
-	mcuRows    int
-	restart    int     // restart interval in MCUs
-	owner      [10]int // position in comps for each block of an MCU
-	blocks     int     // number of blocks in an MCU
-	progress   bool    // progressive mode
-	precision  int     // sample precision
-}
-
 // readMarkers reads segments until the start of a scan or the end of the picture.
 //
 // It returns true at the start of a scan and false at the end of the picture.
