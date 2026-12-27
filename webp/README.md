@@ -12,9 +12,8 @@ This library opens WebP pictures and animations, saves pictures, and changes the
 - Save pictures without loss of quality, or with changes that are difficult to see. You select between speed and a small file.
 - Play animations frame by frame.
 - Read, add and remove color profiles, camera data and other metadata.
-- Put compressed frames together to make an animation, or take frames out of it.
-
-The library cannot make a complete animation from pictures yet. That is the next step.
+- Make animations from pictures. The library stores only the parts that change, so the files are small.
+- Take frames out of an animation, or change their order.
 
 ## Why use it
 

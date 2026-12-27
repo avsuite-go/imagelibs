@@ -8,11 +8,11 @@ This repository has Go versions of the image libraries that many programs use. T
 
 ## Status
 
-The project is at an early stage. The libraries for color profiles, JPEG 2000 and JPEG XL are ready to use. The library for WebP can open and save pictures.
+The project is at an early stage. All libraries in this table are ready to use.
 
 | Library | Use | Status |
 | --- | --- | --- |
-| [libwebp](webp/README.md) | WebP pictures | Can open files and save pictures, cannot make a complete animation from pictures yet |
+| [libwebp](webp/README.md) | WebP pictures and animations | Ready |
 | [Little CMS](lcms/README.md) | Color profiles | Ready |
 | [libjpeg-turbo](jpeg/README.md) | JPEG pictures | Ready |
 | [OpenJPEG](openjpeg/README.md) | JPEG 2000 pictures | Ready |

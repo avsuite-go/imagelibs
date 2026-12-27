@@ -193,6 +193,17 @@ func checkPlane(plane []byte, stride, width, height int) error {
 	return nil
 }
 
+// check finds planes that are too small.
+func (p *Planes) check() error {
+	width, height := (p.Width+1)/2, (p.Height+1)/2
+	err := errors.Join(checkPlane(p.Y, p.YStride, p.Width, p.Height), checkPlane(p.U, p.UVStride, width, height),
+		checkPlane(p.V, p.UVStride, width, height))
+	if p.A != nil {
+		err = errors.Join(err, checkPlane(p.A, p.AStride, p.Width, p.Height))
+	}
+	return err
+}
+
 // EncodeRGBA compresses a picture and returns the file. Each pixel has the bytes R, G, B and A. The color values must not
 // depend on the alpha value.
 //
@@ -229,13 +240,7 @@ func EncodeYUV(p *Planes, o *EncodeOptions) ([]byte, error) {
 	if err := errors.Join(o.validate(), checkSize(p.Width, p.Height)); err != nil {
 		return nil, err
 	}
-	width, height := (p.Width+1)/2, (p.Height+1)/2
-	err := errors.Join(checkPlane(p.Y, p.YStride, p.Width, p.Height), checkPlane(p.U, p.UVStride, width, height),
-		checkPlane(p.V, p.UVStride, width, height))
-	if p.A != nil {
-		err = errors.Join(err, checkPlane(p.A, p.AStride, p.Width, p.Height))
-	}
-	if err != nil {
+	if err := p.check(); err != nil {
 		return nil, err
 	}
 	picture := (*yuv.Picture)(p)

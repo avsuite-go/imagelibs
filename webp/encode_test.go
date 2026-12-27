@@ -165,6 +165,28 @@ func TestLosslessAgainstC(t *testing.T) {
 	}
 }
 
+// TestLosslessPlanesAgainstC compares the conversion from planes to pixels. All bytes must be equal.
+func TestLosslessPlanesAgainstC(t *testing.T) {
+	o := NewEncodeOptions()
+	check(t, o.SetLosslessLevel(1))
+	o.Exact = true
+	images := syntheticImages()
+	requests := make([][]byte, len(images))
+	planes := make([]*Planes, len(images))
+	for i, p := range images {
+		var data []byte
+		planes[i], data = randomPlanes(p.NRGBA)
+		requests[i] = encodeRequest(p.Rect.Dx(), p.Rect.Dy(), true, data, o)
+	}
+	for i, want := range oracletest.Run(t, "encode", requests) {
+		got, err := EncodeYUV(planes[i], o)
+		check(t, err)
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s: the file is different from the file of libwebp", images[i].name)
+		}
+	}
+}
+
 // TestLosslessRoundTrip makes sure that the decoder gives the same pixels.
 func TestLosslessRoundTrip(t *testing.T) {
 	for _, p := range syntheticImages() {
