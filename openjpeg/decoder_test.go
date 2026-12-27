@@ -138,4 +138,5 @@ func TestDecodeSweep(t *testing.T) {
 	if valid < count/2 {
 		t.Errorf("only %d of %d settings are valid", valid, count)
 	}
+	t.Logf("compared %d of %d settings", valid, count)
 }
