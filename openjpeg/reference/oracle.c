@@ -17,6 +17,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 // buffer is a growing area of memory. It is also the file that the library uses.
 typedef struct {
@@ -258,13 +260,15 @@ static OPJ_BOOL decode(const char* line, buffer* in, buffer* out) {
     add_messages(codec);
     opj_stream_t* s = open_stream(in, OPJ_TRUE);
     opj_image_t* image = NULL;
-    OPJ_BOOL ok = opj_setup_decoder(codec, &p) &&
-                  opj_decoder_set_strict_mode(codec, !number(line, "lenient", 0));
+    OPJ_BOOL ok = opj_setup_decoder(codec, &p);
+    if (number(line, "lenient", 0)) opj_decoder_set_strict_mode(codec, OPJ_FALSE);
     int threads = number(line, "threads", 0);
     if (threads) opj_codec_set_threads(codec, threads);
     ok = ok && opj_read_header(s, codec, &image);
     int area[4] = {0};
-    if (ok && numbers(line, "area", area, NULL, 4) == 4) {
+    if (ok) {
+        // Without this call, some versions of the library calculate an incorrect size.
+        numbers(line, "area", area, NULL, 4);
         ok = opj_set_decode_area(codec, image, area[0], area[1], area[2], area[3]);
     }
     int comps[100];
@@ -310,13 +314,24 @@ int main(void) {
         in.size = strtoul(size, NULL, 10);
         in.data = malloc(in.size + 1);
         if (fread(in.data, 1, in.size, stdin) != in.size) fail("the request is not complete");
-        OPJ_BOOL ok = line[0] == 'e' ? encode(line, &in, &out) : decode(line, &in, &out);
-        if (!ok) out.size = 0;
-        printf("%d %zu\n", ok, out.size);
-        fwrite(out.data, 1, out.size, stdout);
-        fflush(stdout);
+        // The library stops with a memory error for some settings. Thus each request has
+        // its own process.
+        pid_t child = fork();
+        if (child == 0) {
+            OPJ_BOOL ok = line[0] == 'e' ? encode(line, &in, &out) : decode(line, &in, &out);
+            if (!ok) out.size = 0;
+            printf("%d %zu\n", ok, out.size);
+            fwrite(out.data, 1, out.size, stdout);
+            fflush(stdout);
+            _exit(0);
+        }
+        int status = 0;
+        waitpid(child, &status, 0);
+        if (status != 0) {
+            printf("0 0\n");
+            fflush(stdout);
+        }
         free(in.data);
-        free(out.data);
     }
     return 0;
 }

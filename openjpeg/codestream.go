@@ -153,7 +153,7 @@ var markerHandlers = map[int]markerHandler{
 	markerPOC: {true, true, (*headerParser).readOrderChanges},
 	markerPPM: {true, false, func(p *headerParser) error { return p.stream.packed.add(&p.byteReader) }},
 	markerPPT: {false, true, (*headerParser).readTilePackedHeaders},
-	markerCOM: {true, false, (*headerParser).readComment},
+	markerCOM: {true, true, (*headerParser).readComment},
 	markerMCT: {true, true, (*headerParser).readTransformArray},
 	markerMCC: {true, true, (*headerParser).readTransformSet},
 	markerMCO: {true, true, (*headerParser).readTransformOrder},

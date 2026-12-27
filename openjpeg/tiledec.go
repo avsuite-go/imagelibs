@@ -375,7 +375,7 @@ func (s *synthesizer[T]) synthesize(workers int) {
 		if s.levels[r].empty() {
 			continue
 		}
-		if below := &s.levels[r-1]; s.plan[r-1].work != s.plan[r-1].need {
+		if below := &s.levels[r-1]; s.plan[r-1].work != s.plan[r-1].need && !s.plan[r-1].need.empty() {
 			need := s.plan[r-1].need
 			for y := range need.height() {
 				copy(s.levels[r].row(y), below.row(y + need.y0 - below.y0)[need.x0-below.x0:][:need.width()])
