@@ -54,7 +54,7 @@ type blockWeights struct {
 //   - plane: the bit plane.
 func (w blockWeights) distortion(nmse int32, plane int) float64 {
 	v := float64(float64(w.component*w.band)*w.step) * float64(int32(1)<<plane)
-	return v * float64(float64(v*float64(nmse))/8192)
+	return float64(v * float64(float64(v*float64(nmse))/8192))
 }
 
 // load copies the coefficients of a code block from the tile buffer.

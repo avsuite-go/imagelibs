@@ -186,9 +186,10 @@ static OPJ_BOOL encode(const char* line, buffer* in, buffer* out) {
         p.tcp_numlayers = n / (3 * p.numresolution);
     }
 
-    int layout[5 * 100];
-    int numcomps = numbers(line, "comps", layout, NULL, 5 * 100) / 5;
-    opj_image_cmptparm_t cp[100];
+    enum { MAX_COMPONENTS = 400 };
+    int layout[5 * MAX_COMPONENTS];
+    int numcomps = numbers(line, "comps", layout, NULL, 5 * MAX_COMPONENTS) / 5;
+    opj_image_cmptparm_t cp[MAX_COMPONENTS];
     memset(cp, 0, sizeof cp);
     int x0 = number(line, "x0", 0), y0 = number(line, "y0", 0), x1 = number(line, "x1", 0), y1 = number(line, "y1", 0);
     for (int i = 0; i < numcomps; i++) {

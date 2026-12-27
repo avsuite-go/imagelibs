@@ -258,3 +258,87 @@ func TestEncodeSweep(t *testing.T) {
 	}
 	t.Logf("compared %d of %d settings", valid, count)
 }
+
+// colorPicture makes a picture with components that all have the same size.
+//
+// Parameters:
+//   - w, h: size of the picture.
+//   - space: the color space.
+//   - precision: number of bits of a sample.
+//   - kinds: the kind of each component.
+func colorPicture(w, h int, space ColorSpace, precision int, kinds ...ChannelKind) *Image {
+	comps := make([]Component, len(kinds))
+	for i, k := range kinds {
+		comps[i] = Component{Precision: precision, Kind: k}
+	}
+	img := newPicture(rand.New(rand.NewPCG(1, uint64(w))), image.Rect(0, 0, w, h), comps...)
+	img.ColorSpace = space
+	return img
+}
+
+// TestEncodeAgainstC compares the encoder with the C library for profiles, size limits, and
+// file headers.
+func TestEncodeAgainstC(t *testing.T) {
+	const color, alpha = ChannelColor, ChannelOpacity
+	rgb := []ChannelKind{color, color, color}
+	profile := colorPicture(30, 20, ColorSRGB, 8, rgb...)
+	profile.ICCProfile = []byte("an ICC profile")
+	tests := []struct {
+		name    string
+		img     *Image
+		options EncodeOptions
+	}{
+		{"defaults", colorPicture(200, 150, ColorSRGB, 8, rgb...), EncodeOptions{}},
+		{"gray", colorPicture(200, 150, ColorGray, 8, color), EncodeOptions{}},
+		{"gray and alpha", colorPicture(20, 15, ColorGray, 8, color, alpha), EncodeOptions{Resolutions: 3}},
+		{"RGB and alpha", colorPicture(20, 15, ColorSRGB, 16, color, color, color, alpha), EncodeOptions{Resolutions: 3}},
+		{"YCC", colorPicture(20, 15, ColorSYCC, 8, rgb...), EncodeOptions{Resolutions: 3}},
+		{"ICC profile", profile, EncodeOptions{Resolutions: 4}},
+		{"many components", colorPicture(9, 7, ColorGray, 8, make([]ChannelKind, 300)...), EncodeOptions{Raw: true, Resolutions: 2}},
+		{"high precision", colorPicture(70, 80, ColorGray, 24, color), EncodeOptions{Raw: true}},
+		{"many packets", colorPicture(700, 800, ColorGray, 8, color), EncodeOptions{Raw: true, PLT: true,
+			Precincts: []image.Point{{X: 8, Y: 8}}, BlockWidth: 4, BlockHeight: 4, Irreversible: true,
+			Resolutions: 3}},
+		{"many tiles", colorPicture(700, 800, ColorGray, 8, color), EncodeOptions{Raw: true, TLM: true,
+			TileSize: image.Pt(20, 30), Resolutions: 2}},
+		{"cinema 2K small", colorPicture(640, 480, ColorSRGB, 12, rgb...), EncodeOptions{Raw: true, Profile: Cinema2K}},
+		{"cinema 2K", colorPicture(2048, 1080, ColorSRGB, 12, rgb...), EncodeOptions{Raw: true, Profile: Cinema2K}},
+		{"cinema 2K limits", colorPicture(640, 480, ColorSRGB, 12, rgb...), EncodeOptions{Raw: true, Profile: Cinema2K,
+			MaxSize: 100000, MaxComponentSize: 30000}},
+		{"cinema 4K", colorPicture(2600, 1200, ColorSRGB, 12, rgb...), EncodeOptions{Raw: true, Profile: Cinema4K,
+			Resolutions: 7, MaxSize: 200000}},
+		{"cinema not permitted", colorPicture(640, 480, ColorSRGB, 8, rgb...), EncodeOptions{Raw: true, Profile: Cinema2K}},
+		{"IMF 2K", colorPicture(640, 480, ColorSRGB, 12, rgb...), EncodeOptions{Raw: true, Irreversible: true,
+			Profile: IMF2K + IMFLevel(4, 1), MaxSize: 90000, MaxComponentSize: 40000, Rates: []float32{0}}},
+		{"IMF 2K layers", colorPicture(640, 480, ColorSRGB, 12, rgb...), EncodeOptions{Raw: true, Irreversible: true,
+			Profile: IMF2K + IMFLevel(4, 1), Rates: []float32{40, 20}}},
+		{"IMF 2K reversible", colorPicture(1100, 480, ColorSRGB, 12, rgb...), EncodeOptions{Raw: true,
+			Profile: IMF2KR + IMFLevel(4, 1)}},
+		{"IMF 4K", colorPicture(2100, 480, ColorSRGB, 12, rgb...), EncodeOptions{Raw: true, Irreversible: true,
+			Profile: IMF4K + IMFLevel(6, 3), Resolutions: 7}},
+		{"IMF 8K reversible", colorPicture(4100, 200, ColorSRGB, 12, rgb...), EncodeOptions{Raw: true,
+			Profile: IMF8KR + IMFLevel(6, 3)}},
+		{"size", colorPicture(300, 200, ColorSRGB, 8, rgb...), EncodeOptions{MaxSize: 20000, Rates: []float32{100, 20, 1}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			c := startOracle(t)
+			got, err := Encode(test.img, &test.options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, ok := c.encode(test.img, test.options.settings(test.img))
+			if !ok {
+				t.Fatal("C cannot encode the picture")
+			}
+			if !bytes.Equal(got, want) {
+				n := 0
+				for n < min(len(got), len(want)) && got[n] == want[n] {
+					n++
+				}
+				t.Errorf("got %d bytes, want %d, the first difference is at %d", len(got), len(want), n)
+			}
+		})
+	}
+}
