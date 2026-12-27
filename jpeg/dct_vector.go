@@ -19,7 +19,7 @@ import (
 )
 
 // vectorSupport tells if the processor has the instructions for the vector code.
-func vectorSupport() bool { return runtime.GOARCH == "arm64" || archsimd.X86.AVX() }
+func vectorSupport() bool { return runtime.GOARCH == "arm64" || archsimd.X86.AVX2() }
 
 // eightRows holds a half of a block: the vector n holds four numbers of the row (or the column) n.
 type eightRows [8]archsimd.Int32x4
@@ -201,7 +201,7 @@ func (t *vectorFDCT) transform(coef *block, src []uint8, stride int) {
 		i := y * dctSize
 		lo := quantize(left[y], t.half[i:][:4], t.divisor[i:][:4])
 		hi := quantize(right[y], t.half[i+4:][:4], t.divisor[i+4:][:4])
-		lo.InterleaveLo(hi).ReshapeToUint16s().BitsToInt16().Store(coef[i:][:dctSize])
+		narrow(lo, hi).Store(coef[i:][:dctSize])
 	}
 }
 
@@ -227,11 +227,21 @@ func loadColumns(src []uint8, stride int) (v eightRows) {
 // floating-point unit always gives the correct integer part.
 //
 // Parameters: v holds the coefficients; half holds one half of each divisor; divisor holds the divisors.
-func quantize(v archsimd.Int32x4, half, divisor []float32) archsimd.Uint64x2 {
+func quantize(v archsimd.Int32x4, half, divisor []float32) archsimd.Int32x4 {
 	sign := v.ShiftAllRight(31)
 	abs := v.Xor(sign).Sub(sign).ConvertToFloat32()
 	q := abs.Add(archsimd.LoadFloat32x4(half)).Div(archsimd.LoadFloat32x4(divisor)).ConvertToInt32()
-	return q.Xor(sign).Sub(sign).TruncToInt16().ToBits().ReshapeToUint64s()
+	return q.Xor(sign).Sub(sign)
+}
+
+// narrow changes eight numbers to 16 bits. The usual instruction for this needs AVX-512, but AVX2 is sufficient for
+// these steps.
+//
+// Parameters: lo and hi hold the numbers.
+func narrow(lo, hi archsimd.Int32x4) archsimd.Int16x8 {
+	a, b := lo.ToBits().ReshapeToUint16s(), hi.ToBits().ReshapeToUint16s()
+	c, d := a.InterleaveLo(b), a.InterleaveHi(b)
+	return c.InterleaveLo(d).InterleaveLo(c.InterleaveHi(d)).BitsToInt16()
 }
 
 // forward does the calculation of slowForward1D for four rows.

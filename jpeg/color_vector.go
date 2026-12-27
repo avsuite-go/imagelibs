@@ -121,6 +121,7 @@ func rgbBytesToYCC(y, cb, cr, src []uint8) int {
 //
 // Parameters: dst gets the samples; v holds the samples.
 func storeFour(dst []uint8, v archsimd.Int32x4) {
-	words := v.ShiftAllRight(colorBits).TruncToInt16().ToBits()
-	binary.LittleEndian.PutUint32(dst, words.TruncToUint8().ReshapeToUint32s().GetElem(0))
+	pairs := v.ShiftAllRight(colorBits).ToBits().ReshapeToUint64s()
+	a, b := pairs.GetElem(0), pairs.GetElem(1)
+	binary.LittleEndian.PutUint32(dst, uint32(uint16(a|a>>24))|uint32(b|b>>24)<<16)
 }

@@ -90,7 +90,7 @@ Each stage is an interface with some implementations, such as `inverseDCT`, `ups
 
 ## Vector code
 
-The accurate 8x8 transforms and the conversion between RGB and YCbCr have vector code for 8-bit samples. It uses vectors with 128 bits on x86-64 (with AVX) and on ARM64. The build needs `GOEXPERIMENT=simd`. Without it, the module uses plain Go code and gives the same results.
+The accurate 8x8 transforms and the conversion between RGB and YCbCr have vector code for 8-bit samples. It uses vectors with 128 bits on x86-64 (with AVX2) and on ARM64. The build needs `GOEXPERIMENT=simd`. Without it, the module uses plain Go code and gives the same results.
 
 The vector code for the inverse transform uses numbers with 32 bits. If a coefficient is so large that an overflow is possible, the plain code calculates the block.
 
