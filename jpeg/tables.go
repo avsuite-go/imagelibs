@@ -1,4 +1,16 @@
-//src: jaricom.c jstdhuff.c jcparam.c jutils.c
+// Ported to Go from libjpeg-turbo 3.2.2: src/jaricom.c, src/jstdhuff.c, src/jcparam.c, src/jutils.c
+//
+// Developed 1997-2009 by Guido Vollbeding.
+// Copyright (C) 2015, 2018, D. R. Commander.
+// Copyright (C) 1991-1998, Thomas G. Lane.
+// Copyright (C) 2013, 2022, 2024, D. R. Commander.
+// Modified 2003-2008 by Guido Vollbeding.
+// Copyright (C) 1999, Ken Murchison.
+// Copyright (C) 2009-2011, 2018, 2023-2024, D. R. Commander.
+// Copyright (C) 1991-1996, Thomas G. Lane.
+// Copyright (C) 2022, D. R. Commander.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

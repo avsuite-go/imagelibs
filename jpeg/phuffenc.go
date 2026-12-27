@@ -1,4 +1,13 @@
-//src: jcphuff.c
+// Ported to Go from libjpeg-turbo 3.2.2: src/jcphuff.c
+//
+// Copyright (C) 1995-1997, Thomas G. Lane.
+// Copyright (C) 1999, Ken Murchison.
+// Copyright (C) 2011, 2015, 2018, 2021-2022, 2024-2025, D. R. Commander.
+// Copyright (C) 2016, 2018, 2022, Matthieu Darbois.
+// Copyright (C) 2020, Arm Limited.
+// Copyright (C) 2021, Alex Richardson.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

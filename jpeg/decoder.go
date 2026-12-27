@@ -1,4 +1,18 @@
-//src: jdapimin.c jdapistd.c jdinput.c jdmaster.c
+// Ported to Go from libjpeg-turbo 3.2.2: src/jdapimin.c, src/jdapistd.c, src/jdinput.c, src/jdmaster.c
+//
+// Copyright (C) 1994-1998, Thomas G. Lane.
+// Copyright (C) 1999, Ken Murchison.
+// Copyright (C) 2016, 2022, 2024-2026, D. R. Commander.
+// Copyright (C) 1994-1996, Thomas G. Lane.
+// Copyright (C) 2010, 2015-2020, 2022-2026, D. R. Commander.
+// Copyright (C) 2015, Google, Inc.
+// Copyright (C) 1991-1997, Thomas G. Lane.
+// Copyright (C) 2010, 2016, 2018, 2022, 2024, D. R. Commander.
+// Modified 2002-2009 by Guido Vollbeding.
+// Copyright (C) 2009-2011, 2016, 2019, 2022-2024, 2026, D. R. Commander.
+// Copyright (C) 2013, Linaro Limited.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

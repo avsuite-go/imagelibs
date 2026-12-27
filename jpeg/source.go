@@ -1,4 +1,13 @@
-//src: jdatasrc.c jdmarker.c
+// Ported to Go from libjpeg-turbo 3.2.2: src/jdatasrc.c, src/jdmarker.c
+//
+// Copyright (C) 1994-1996, Thomas G. Lane.
+// Modified 2009-2011 by Guido Vollbeding.
+// Copyright (C) 2013, 2016, 2022, D. R. Commander.
+// Copyright (C) 1991-1998, Thomas G. Lane.
+// Copyright (C) 1999, Ken Murchison.
+// Copyright (C) 2012, 2015, 2022, 2024, 2026, D. R. Commander.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

@@ -1,4 +1,9 @@
-//src: jdarith.c
+// Ported to Go from libjpeg-turbo 3.2.2: src/jdarith.c
+//
+// Developed 1997-2015 by Guido Vollbeding.
+// Copyright (C) 2015-2020, 2022, D. R. Commander.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

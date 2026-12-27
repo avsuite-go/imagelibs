@@ -1,4 +1,14 @@
-//src: jcdctmgr.c jfdctint.c jfdctfst.c jfdctflt.c
+// Ported to Go from libjpeg-turbo 3.2.2: src/jcdctmgr.c, src/jfdctint.c, src/jfdctfst.c, src/jfdctflt.c
+//
+// Copyright (C) 1994-1996, Thomas G. Lane.
+// Copyright (C) 1999-2006, MIYASAKA Masaru.
+// Copyright 2009 Pierre Ossman <ossman@cendio.se> for Cendio AB
+// Copyright (C) 2011, 2014-2015, 2022, 2024-2026, D. R. Commander.
+// Copyright (C) 1991-1996, Thomas G. Lane.
+// Copyright (C) 2015, 2020, 2022, D. R. Commander.
+// Copyright (C) 2015, D. R. Commander.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

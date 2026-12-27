@@ -1,4 +1,13 @@
-//src: jdinput.c jcmaster.c
+// Ported to Go from libjpeg-turbo 3.2.2: src/jdinput.c, src/jcmaster.c
+//
+// Copyright (C) 1991-1997, Thomas G. Lane.
+// Copyright (C) 1999, Ken Murchison.
+// Copyright (C) 2010, 2016, 2018, 2022, 2024, D. R. Commander.
+// Copyright (C) 2015, Google, Inc.
+// Modified 2003-2010 by Guido Vollbeding.
+// Copyright (C) 2010, 2016, 2018, 2022-2024, 2026, D. R. Commander.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

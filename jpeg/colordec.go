@@ -1,4 +1,12 @@
-//src: jdcolor.c
+// Ported to Go from libjpeg-turbo 3.2.2: src/jdcolor.c
+//
+// Copyright (C) 1991-1997, Thomas G. Lane.
+// Modified 2011 by Guido Vollbeding.
+// Copyright 2009 Pierre Ossman <ossman@cendio.se> for Cendio AB
+// Copyright (C) 2009, 2011-2012, 2014-2015, 2022, 2024-2025, D. R. Commander.
+// Copyright (C) 2013, Linaro Limited.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

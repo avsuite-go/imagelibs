@@ -1,4 +1,16 @@
-//src: jcprepct.c jcsample.c jccolor.c jccoefct.c
+// Ported to Go from libjpeg-turbo 3.2.2: src/jcprepct.c, src/jcsample.c, src/jccolor.c, src/jccoefct.c
+//
+// Copyright (C) 1994-1996, Thomas G. Lane.
+// Copyright (C) 1999, Ken Murchison.
+// Copyright (C) 2022, 2024-2026, D. R. Commander.
+// Copyright (C) 1991-1996, Thomas G. Lane.
+// Copyright 2009 Pierre Ossman <ossman@cendio.se> for Cendio AB
+// Copyright (C) 2015, 2019, 2022, 2024-2026, D. R. Commander.
+// Copyright (C) 2009-2012, 2015, 2022, 2024-2025, D. R. Commander.
+// Copyright (C) 1994-1997, Thomas G. Lane.
+// Copyright (C) 2022, 2024-2025, D. R. Commander.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

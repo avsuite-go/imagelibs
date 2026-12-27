@@ -1,4 +1,12 @@
-//src: jidctint.c jidctred.c
+// Ported to Go from libjpeg-turbo 3.2.2: src/jidctint.c, src/jidctred.c
+//
+// Copyright (C) 1991-1998, Thomas G. Lane.
+// Modification developed 2002-2018 by Guido Vollbeding.
+// Copyright (C) 2015, 2020, 2022, 2026, D. R. Commander.
+// Copyright (C) 1994-1998, Thomas G. Lane.
+// Copyright (C) 2015, 2022, 2026, D. R. Commander.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

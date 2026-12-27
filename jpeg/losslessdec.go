@@ -1,4 +1,14 @@
-//src: jdlhuff.c jdlossls.c jddiffct.c jlossls.h
+// Ported to Go from libjpeg-turbo 3.2.2: src/jdlhuff.c, src/jdlossls.c, src/jddiffct.c, src/jlossls.h
+//
+// Copyright (C) 1991-1997, Thomas G. Lane.
+// Copyright (C) 1999, Ken Murchison.
+// Copyright (C) 2022, D. R. Commander.
+// Copyright (C) 1998, Thomas G. Lane.
+// Copyright (C) 2022, 2024, 2026, D. R. Commander.
+// Copyright (C) 1994-1997, Thomas G. Lane.
+// Copyright (C) 2022, 2024, D. R. Commander.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

@@ -1,4 +1,14 @@
-//src: jdcoefct.c jdmainct.c jdpostct.c
+// Ported to Go from libjpeg-turbo 3.2.2: src/jdcoefct.c, src/jdmainct.c, src/jdpostct.c
+//
+// Copyright (C) 1994-1997, Thomas G. Lane.
+// Copyright 2009 Pierre Ossman <ossman@cendio.se> for Cendio AB
+// Copyright (C) 2010, 2015-2016, 2019-2020, 2022-2026, D. R. Commander.
+// Copyright (C) 2015, 2020, Google, Inc.
+// Copyright (C) 1994-1996, Thomas G. Lane.
+// Copyright (C) 2010, 2016, 2022, 2024, 2026, D. R. Commander.
+// Copyright (C) 2022-2024, 2026, D. R. Commander.
+// Go port: Copyright (C) 2026, the imagelibs authors. This file is an altered version of the originals.
+// For conditions of distribution and use, see the LICENSE file.
 
 package jpeg
 

@@ -6,6 +6,7 @@ One repository contains one Go module for each library. The file `go.work` conne
 
 | Directory | Contents |
 | --- | --- |
+| `jpeg` | JPEG pictures, a port of libjpeg-turbo. See [its details](jpeg/DETAILS.md) |
 | `lcms` | Color profiles and transforms, a port of Little CMS. See [its details](lcms/DETAILS.md) |
 | `webp` | WebP pictures, a port of libwebp. See [its details](webp/DETAILS.md) |
 | `tools` | Programs for development and CI |
