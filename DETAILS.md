@@ -7,6 +7,7 @@ One repository contains one Go module for each library. The file `go.work` conne
 | Directory | Contents |
 | --- | --- |
 | `lcms` | Color profiles and transforms, a port of Little CMS. See [its details](lcms/DETAILS.md) |
+| `webp` | WebP pictures, a port of libwebp. See [its details](webp/DETAILS.md) |
 | `tools` | Programs for development and CI |
 
 Obey these rules. The program `modcheck` makes sure of the first four in CI:
