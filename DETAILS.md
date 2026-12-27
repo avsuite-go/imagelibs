@@ -9,6 +9,7 @@ One repository contains one Go module for each library. The file `go.work` conne
 | `jpeg` | JPEG pictures, a port of libjpeg-turbo. See [its details](jpeg/DETAILS.md) |
 | `jxl` | JPEG XL pictures and animations, a port of libjxl. See [its details](jxl/DETAILS.md) |
 | `lcms` | Color profiles and transforms, a port of Little CMS. See [its details](lcms/DETAILS.md) |
+| `openjpeg` | JPEG 2000 pictures, a port of OpenJPEG. See [its details](openjpeg/DETAILS.md) |
 | `webp` | WebP pictures, a port of libwebp. See [its details](webp/DETAILS.md) |
 | `tools` | Programs for development and CI |
 
