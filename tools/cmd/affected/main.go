@@ -28,6 +28,9 @@ import (
 // referenceScript is the name of the script in a module that builds the C library.
 const referenceScript = "reference.sh"
 
+// referenceDirectory is the name of the directory in a module with the files that referenceScript uses.
+const referenceDirectory = "reference"
+
 // job is one entry of the CI matrix.
 type job struct {
 	Name      string `json:"name"`
@@ -178,7 +181,8 @@ func affected(modules []workspace.Module, packages []workspace.Package, root str
 //   - m: the module that contains the file.
 //   - path: the absolute path of the file.
 func isModuleWide(m workspace.Module, path string) bool {
-	return filepath.Dir(path) == m.Dir && slices.Contains([]string{"go.mod", "go.sum", referenceScript}, filepath.Base(path))
+	return within(filepath.Join(m.Dir, referenceDirectory), path) ||
+		filepath.Dir(path) == m.Dir && slices.Contains([]string{"go.mod", "go.sum", referenceScript}, filepath.Base(path))
 }
 
 // owner finds the package that contains a file. The file can be in a subdirectory, such as testdata.

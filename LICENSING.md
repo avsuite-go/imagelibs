@@ -4,6 +4,7 @@ Each directory with a library is a separate Go module, and has the licence of th
 
 | Module | Origin | Licence | Text |
 | --- | --- | --- | --- |
+| `lcms` | Little CMS, golittlecms and Arm Optimized Routines | MIT | [lcms/LICENSE](lcms/LICENSE) |
 | `tools` | Written for this repository | MIT | [tools/LICENSE](tools/LICENSE) |
 
 The files outside these modules, such as the scripts and the CI configuration, have the same licence as `tools`.

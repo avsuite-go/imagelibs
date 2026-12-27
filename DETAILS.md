@@ -6,6 +6,7 @@ One repository contains one Go module for each library. The file `go.work` conne
 
 | Directory | Contents |
 | --- | --- |
+| `lcms` | Color profiles and transforms, a port of Little CMS. See [its details](lcms/DETAILS.md) |
 | `tools` | Programs for development and CI |
 
 Obey these rules. The program `modcheck` makes sure of the first four in CI:
@@ -32,7 +33,7 @@ The file `reference.sh` of a module builds the C library. It gets one argument, 
 
 The environment variable `IMAGELIBS_REFERENCE` holds the directory with all C libraries. The library of a module is in the subdirectory with the name of the module. A test must skip the comparison if the variable is empty.
 
-`scripts/reference.sh` runs these files. It builds a library again only if `reference.sh` changed.
+`scripts/reference.sh` runs these files. It builds a library again only if `reference.sh` or a file in the directory `reference` of the module changed. Put the C programs that the tests use in that directory.
 
 ## Build and test
 
