@@ -5,6 +5,7 @@ use (
 	./jpeg
 	./jxl
 	./lcms
+	./openexr
 	./openjpeg
 	./tools
 	./webp

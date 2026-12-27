@@ -8,6 +8,7 @@ Each directory with a library is a separate Go module, and has the licence of th
 | `jpeg` | libjpeg-turbo | IJG and BSD-3-Clause | [jpeg/LICENSE](jpeg/LICENSE), [jpeg/README.ijg](jpeg/README.ijg) |
 | `jxl` | libjxl, gojxl and Brotli | BSD (3 clauses) and MIT | [jxl/LICENSE](jxl/LICENSE) |
 | `lcms` | Little CMS, golittlecms and Arm Optimized Routines | MIT | [lcms/LICENSE](lcms/LICENSE) |
+| `openexr` | OpenEXR and Imath | BSD-3-Clause | [openexr/LICENSE](openexr/LICENSE) |
 | `openjpeg` | OpenJPEG | BSD-2-Clause | [openjpeg/LICENSE](openjpeg/LICENSE) |
 | `webp` | libwebp and Arm Optimized Routines | BSD-3-Clause with a grant of patents, and MIT | [webp/LICENSE](webp/LICENSE), [webp/PATENTS](webp/PATENTS) |
 | `tools` | Written for this repository | MIT | [tools/LICENSE](tools/LICENSE) |

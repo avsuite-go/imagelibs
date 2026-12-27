@@ -16,6 +16,7 @@ All libraries are ready to use. The project is new, so their functions can still
 | [libwebp](webp/README.md) | WebP pictures and animations |
 | [Little CMS](lcms/README.md) | Color profiles |
 | [libjpeg-turbo](jpeg/README.md) | JPEG pictures |
+| [OpenEXR](openexr/README.md) | Pictures with a large range of brightness, for film and 3D |
 | [OpenJPEG](openjpeg/README.md) | JPEG 2000 pictures |
 | [libjxl](jxl/README.md) | JPEG XL pictures and animations |
 
