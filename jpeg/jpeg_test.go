@@ -31,8 +31,8 @@ func TestChecksums(t *testing.T) {
 		}
 	}
 	const (
-		wantFiles  = "0d2f56b5c8d020a7937ed78dd811a7cacadfd9ae7419b08352f1358db3738c8b"
-		wantPixels = "fe896b010b3e3d609ca7e652abd6aedeb03d8fe9f483a0c07c1d23f0bc127733"
+		wantFiles  = "fcf073b57056377ac931d2373cfba6e89291c4f08dd6cf11429055e077e3973e"
+		wantPixels = "a97bc1689f16f121429295dd9680f2134af0a52bc10d4c1bd2ea21ac155bf056"
 	)
 	if got := hex.EncodeToString(files.Sum(nil)); got != wantFiles {
 		t.Errorf("checksum of the files: %s, want %s", got, wantFiles)
@@ -211,6 +211,9 @@ func TestUsageErrors(t *testing.T) {
 		"restart":     func(o *EncodeOptions) { o.RestartInterval = -1 },
 		"sampling":    func(o *EncodeOptions) { o.Sampling = [][2]int{{5, 1}} },
 		"many":        func(o *EncodeOptions) { o.Sampling = make([][2]int, 4) },
+		"table":       func(o *EncodeOptions) { o.TableNumbers = []int{2} },
+		"tables":      func(o *EncodeOptions) { o.TableNumbers = make([]int, 4) },
+		"no table":    func(o *EncodeOptions) { o.TableNumbers = []int{-1} },
 		"fraction":    func(o *EncodeOptions) { o.Sampling = [][2]int{{3, 1}, {2, 1}} },
 		"quantizer":   func(o *EncodeOptions) { o.QuantTables[0] = new(QuantTable) },
 	}

@@ -135,6 +135,10 @@ static int encode(void) {
   jpeg_set_defaults(&c);
   if (option("jpeg", NULL)) jpeg_set_colorspace(&c, number("jpeg", 0));
   if (option("quality", NULL)) jpeg_set_quality(&c, number("quality", 75), number("baseline", 1));
+  if (option("tables", NULL)) {
+    const char *s = option("tables", "");
+    for (int i = 0; i < c.num_components && s[i]; i++) c.comp_info[i].quant_tbl_no = s[i] - '0';
+  }
   if (option("samp", NULL)) {
     const char *s = option("samp", "");
     for (int i = 0; i < c.num_components && s[0]; i++, s += 2) {
