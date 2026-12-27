@@ -4,4 +4,5 @@ use (
 	./jxl
 	./lcms
 	./tools
+	./webp
 )

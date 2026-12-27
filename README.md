@@ -8,11 +8,11 @@ This repository has Go versions of the image libraries that many programs use. T
 
 ## Status
 
-The project is at an early stage. The libraries for color profiles and JPEG XL are ready to use.
+The project is at an early stage. The libraries for color profiles and JPEG XL are ready to use. The library for WebP can open files.
 
 | Library | Use | Status |
 | --- | --- | --- |
-| libwebp | WebP pictures | In progress |
+| [libwebp](webp/README.md) | WebP pictures | Can open files, cannot make new pictures yet |
 | [Little CMS](lcms/README.md) | Color profiles | Ready |
 | libjpeg-turbo | JPEG pictures | Planned |
 | OpenJPEG | JPEG 2000 pictures | Planned |
