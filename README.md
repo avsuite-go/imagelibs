@@ -8,15 +8,15 @@ This repository has Go versions of the image libraries that many programs use. T
 
 ## Status
 
-The project is at an early stage. All libraries in this table are ready to use.
+All libraries are ready to use. The project is new, so their functions can still change.
 
-| Library | Use | Status |
-| --- | --- | --- |
-| [libwebp](webp/README.md) | WebP pictures and animations | Ready |
-| [Little CMS](lcms/README.md) | Color profiles | Ready |
-| [libjpeg-turbo](jpeg/README.md) | JPEG pictures | Ready |
-| [OpenJPEG](openjpeg/README.md) | JPEG 2000 pictures | Ready |
-| [libjxl](jxl/README.md) | JPEG XL pictures and animations | Ready |
+| Library | Use |
+| --- | --- |
+| [libwebp](webp/README.md) | WebP pictures and animations |
+| [Little CMS](lcms/README.md) | Color profiles |
+| [libjpeg-turbo](jpeg/README.md) | JPEG pictures |
+| [OpenJPEG](openjpeg/README.md) | JPEG 2000 pictures |
+| [libjxl](jxl/README.md) | JPEG XL pictures and animations |
 
 ## Why use it
 
