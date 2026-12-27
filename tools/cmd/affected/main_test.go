@@ -30,6 +30,7 @@ func TestAffected(t *testing.T) {
 		{"test data", "webp/dsp/testdata/a.webp", []string{"webp/dsp"}},
 		{"module file", "webp/go.mod", allWebP},
 		{"C library", "webp/reference.sh", allWebP},
+		{"C program", "webp/reference/program.c", allWebP},
 		{"other module", "lcms/cms.go", []string{"lcms"}},
 		{"workflow", ".github/workflows/main.yml", append(slices.Clone(allWebP), "lcms")},
 		{"no module", "Makefile", nil},
