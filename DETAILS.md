@@ -6,15 +6,19 @@ One repository contains one Go module for each library. The file `go.work` conne
 
 | Directory | Contents |
 | --- | --- |
+| `jpeg` | JPEG pictures, a port of libjpeg-turbo. See [its details](jpeg/DETAILS.md) |
+| `jxl` | JPEG XL pictures and animations, a port of libjxl. See [its details](jxl/DETAILS.md) |
 | `lcms` | Color profiles and transforms, a port of Little CMS. See [its details](lcms/DETAILS.md) |
+| `webp` | WebP pictures, a port of libwebp. See [its details](webp/DETAILS.md) |
 | `tools` | Programs for development and CI |
 
-Obey these rules. The program `modcheck` makes sure of the first four in CI:
+Obey these rules. The program `modcheck` makes sure of the first five in CI:
 
 - A module must not use cgo.
 - A module must not import another module of this repository, ffmpeg-go or PictureMagic.
 - A module has a `LICENSE` file with the licence of the original library, and `LICENSING.md` has a link to it.
 - A module has a `README.md` file for users. Put the technical information in a separate `DETAILS.md` file.
+- If two modules need the same internal package, each module has a copy, and all copies are equal. Add the package to `sharedPackages` in `modcheck`.
 - A module compiles without `go.work`, because other projects use it that way.
 
 ## Add a module
