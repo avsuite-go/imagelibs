@@ -12,7 +12,7 @@ The project is at an early stage. The libraries for color profiles and JPEG XL a
 
 | Library | Use | Status |
 | --- | --- | --- |
-| [libwebp](webp/README.md) | WebP pictures | Can open files, cannot make new pictures yet |
+| [libwebp](webp/README.md) | WebP pictures | Can open files and save pictures without loss, cannot save the smaller format with loss yet |
 | [Little CMS](lcms/README.md) | Color profiles | Ready |
 | [libjpeg-turbo](jpeg/README.md) | JPEG pictures | Ready |
 | OpenJPEG | JPEG 2000 pictures | Planned |

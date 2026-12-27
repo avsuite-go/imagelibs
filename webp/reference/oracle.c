@@ -16,6 +16,9 @@
  *   decode    The request has 12 numbers of the type int32, which are the
  *             fields of DecodeOptions and a flag for YUV, and a file. The
  *             answer has the pixels, or the planes Y, U, V and A.
+ *   encode    The request has 7 numbers of the type int32, which are the
+ *             width, the height and the fields of EncodeOptions, and RGBA
+ *             pixels. The answer is the file.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -152,11 +155,39 @@ static void decode(const WebPData* request, Buffer* out) {
   WebPFreeDecBuffer(&c.output);
 }
 
+/* Compress one picture. */
+static void encode(const WebPData* request, Buffer* out) {
+  int32_t o[7];
+  WebPConfig c;
+  WebPPicture p;
+  WebPMemoryWriter w;
+  if (request->size < sizeof(o) || !WebPConfigInit(&c) || !WebPPictureInit(&p)) die("wrong request");
+  memcpy(o, request->bytes, sizeof(o));
+  if (request->size != sizeof(o) + (size_t)4 * o[0] * o[1]) die("wrong number of pixels");
+  p.width = o[0];
+  p.height = o[1];
+  c.lossless = o[2];
+  c.quality = o[3];
+  c.method = o[4];
+  c.near_lossless = o[5];
+  c.exact = o[6];
+  p.use_argb = c.lossless;
+  p.writer = WebPMemoryWrite;
+  p.custom_ptr = &w;
+  WebPMemoryWriterInit(&w);
+  if (!WebPPictureImportRGBA(&p, request->bytes + sizeof(o), 4 * p.width) || !WebPEncode(&c, &p)) {
+    die("the picture cannot be compressed");
+  }
+  append(out, w.mem, w.size);
+  WebPMemoryWriterClear(&w);
+  WebPPictureFree(&p);
+}
+
 static const struct {
   const char* name;
   void (*run)(const WebPData* request, Buffer* out);
 } commands[] = {{"demux", demux}, {"mux", mux}, {"animate", animate},
-                {"decode", decode}};
+                {"decode", decode}, {"encode", encode}};
 
 int main(int argc, char** argv) {
   void (*run)(const WebPData*, Buffer*) = NULL;
