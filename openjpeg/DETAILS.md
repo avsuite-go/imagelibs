@@ -91,7 +91,7 @@ A pixel value that is too large for its precision becomes the largest permitted 
 
 `make test-reference M=openjpeg` builds the C library and the program `oracle`, which encodes and decodes pictures with the C library. The tests use random pictures and options, and compare all bytes of the streams and all samples.
 
-The build uses the option `-O2`, but not the CMake build type `Release`. `Release` has the option `-ffast-math`. The C library then gives a difference of 1 for some samples of irreversible pictures.
+The build uses the option `-O2`, but not the CMake build type `Release`. `Release` has the option `-ffast-math`. The C library then gives a difference of 1 for some samples of irreversible pictures. The build also uses `-fsigned-char`. Without this option, the C encoder on ARM reads negative samples of 8 bits or less incorrectly if the picture has tiles.
 
 `make test` does not need the C library. It compares hashes that come from results that were equal to the C library.
 

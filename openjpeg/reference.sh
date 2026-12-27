@@ -11,7 +11,9 @@ readonly CHECKSUM=a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e2718
 readonly URL=https://github.com/uclouvain/openjpeg/archive/refs/tags/v$VERSION.tar.gz
 # -ffp-contract=off prevents fused operations, which give different results on ARM. The type "Release" of the C library
 # is not used because it has the option -ffast-math. Then the compiler changes the order of floating-point operations.
-readonly FLAGS="-O2 -DNDEBUG -ffp-contract=off"
+# -fsigned-char is necessary on ARM, where the type char has no sign. Without it, the C encoder reads negative samples
+# of 8 bits or less incorrectly if the picture has tiles.
+readonly FLAGS="-O2 -DNDEBUG -ffp-contract=off -fsigned-char"
 
 output=${1:?usage: reference.sh OUTPUT_DIR}
 output=$(cd "$output" && pwd)
