@@ -191,7 +191,7 @@ func (r *headerReader) readImageHeader() (uint32, error) {
 	t := tagAt(r.data)
 	if t != tagVP8 && t != tagVP8L {
 		r.lossless = isVP8L(r.data)
-		return uint32(min(len(r.data), maxChunkPayload)), nil
+		return uint32(min(uint64(len(r.data)), maxChunkPayload)), nil
 	}
 	const minimalSize = tagSize + chunkHeaderSize
 	size := binary.LittleEndian.Uint32(r.data[tagSize:])

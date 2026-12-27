@@ -96,16 +96,23 @@ func syntheticImages() (images []namedImage) {
 // encodeRequest makes a request for the command "encode" of reference/oracle.c.
 //
 // Parameters:
-//   - p: the picture.
+//   - width, height: the size.
+//   - isYUV: the data has planes. If not, it has RGBA pixels.
+//   - data: the pixels, without space between the rows.
 //   - o: the options.
-func encodeRequest(p *image.NRGBA, o *EncodeOptions) (request []byte) {
+func encodeRequest(width, height int, isYUV bool, data []byte, o *EncodeOptions) (request []byte) {
 	flag := map[bool]int{true: 1}
+	preprocessing := flag[o.SmoothSegments] | flag[o.Dithering]<<1
 	for _, v := range []int{
-		p.Rect.Dx(), p.Rect.Dy(), flag[o.Lossless], int(o.Quality), o.Method, o.NearLossless, flag[o.Exact],
+		width, height, flag[isYUV], flag[o.Lossless], o.Method, o.NearLossless, flag[o.Exact], o.TargetSize, o.Passes,
+		o.MinQuality, o.MaxQuality, o.Segments, o.SpatialNoiseShaping, preprocessing, o.FilterStrength, o.FilterSharpness,
+		1 - flag[o.SimpleFilter], flag[o.AutoFilter], flag[o.SharpYUV], 1 - flag[o.AlphaUncompressed],
+		int(o.AlphaFiltering), o.AlphaQuality, o.Partitions, o.PartitionLimit, flag[o.EmulateJPEGSize], flag[o.LowMemory],
+		int(math.Float32bits(o.Quality)), int(math.Float32bits(o.TargetPSNR)),
 	} {
 		request = binary.NativeEndian.AppendUint32(request, uint32(v))
 	}
-	return append(request, p.Pix...)
+	return append(request, data...)
 }
 
 // losslessOptions returns the options for the comparison with C. All options together need much time, so each picture
@@ -118,10 +125,9 @@ func losslessOptions(n int, isLarge bool) (all []*EncodeOptions) {
 	qualities := [...]float32{0, 25, 40, 60, 75, 80, 100}
 	nearLossless := [...]int{0, 30, 50, 70, 90}
 	for method := range 7 {
-		o := EncodeOptions{
-			Lossless: true, Method: method, Quality: qualities[(n+method)%len(qualities)], NearLossless: 100, Exact: n%2 == 0,
-			Threads: true,
-		}
+		o := *NewEncodeOptions()
+		o.Lossless, o.Method, o.Quality = true, method, qualities[(n+method)%len(qualities)]
+		o.Exact, o.Threads = n%2 == 0, true
 		changed := o
 		changed.Quality = qualities[(n+method+3)%len(qualities)]
 		changed.NearLossless = nearLossless[(n+method)%len(nearLossless)]
@@ -132,7 +138,9 @@ func losslessOptions(n int, isLarge bool) (all []*EncodeOptions) {
 		// The slowest options do not need a large picture.
 		return slices.DeleteFunc(all, func(o *EncodeOptions) bool { return o.Quality == 100 && o.Method > 4 })
 	}
-	return append(all, &EncodeOptions{Lossless: true, Method: 6, Quality: 100, NearLossless: 60 + n%2*40})
+	best := NewEncodeOptions()
+	best.Lossless, best.Method, best.Quality, best.NearLossless = true, 6, 100, 60+n%2*40
+	return append(all, best)
 }
 
 // TestLosslessAgainstC compares compressed files with the files of libwebp. All bytes must be equal.
@@ -143,7 +151,7 @@ func TestLosslessAgainstC(t *testing.T) {
 			options := losslessOptions(n, p.Rect.Dx() > 400 && p.Rect.Dy() > 300)
 			requests := make([][]byte, len(options))
 			for i, o := range options {
-				requests[i] = encodeRequest(p.NRGBA, o)
+				requests[i] = encodeRequest(p.Rect.Dx(), p.Rect.Dy(), false, p.Pix, o)
 			}
 			for i, want := range oracletest.Run(t, "encode", requests) {
 				got, err := EncodeRGBA(p.Pix, p.Rect.Dx(), p.Rect.Dy(), p.Stride, options[i])
@@ -190,7 +198,7 @@ func TestLosslessRoundTrip(t *testing.T) {
 
 // TestEncodeErrors makes sure that EncodeRGBA refuses incorrect arguments.
 func TestEncodeErrors(t *testing.T) {
-	valid := EncodeOptions{Lossless: true, Quality: 50, Method: 4, NearLossless: 100}
+	valid := *NewEncodeOptions()
 	with := func(change func(o *EncodeOptions)) *EncodeOptions {
 		o := valid
 		change(&o)
@@ -219,6 +227,164 @@ func TestEncodeErrors(t *testing.T) {
 	}
 }
 
+// lossyOptions returns options for the comparison with C. The first ones test the methods with the usual values, and the
+// others have random values.
+//
+// Parameters:
+//   - r: the source of the random numbers.
+//   - count: the number of random combinations.
+func lossyOptions(r *rand.Rand, count int) (all []*EncodeOptions) {
+	for method := range 7 {
+		o := NewEncodeOptions()
+		o.Method, o.Quality = method, float32(r.IntN(101))
+		all = append(all, o)
+	}
+	for preset := PresetPicture; preset <= PresetText; preset++ {
+		o := NewEncodeOptions()
+		if err := o.SetPreset(preset); err != nil {
+			panic(err)
+		}
+		all = append(all, o)
+	}
+	flag := func(n int) bool { return r.IntN(n) == 0 } // It is true in 1 of n cases.
+	for range count {
+		o := &EncodeOptions{
+			Quality: float32(r.IntN(10001)) / 100, Method: r.IntN(7), NearLossless: 100, Exact: flag(2), Threads: flag(2),
+			Passes: 1, MaxQuality: 100, Segments: 1 + r.IntN(4), SpatialNoiseShaping: r.IntN(101), SmoothSegments: flag(4),
+			FilterStrength: r.IntN(101), FilterSharpness: r.IntN(8), SimpleFilter: flag(3), AutoFilter: flag(4),
+			Dithering: flag(3), SharpYUV: flag(4), AlphaUncompressed: flag(4), AlphaFiltering: AlphaFiltering(r.IntN(3)),
+			AlphaQuality: 100, Partitions: r.IntN(4), EmulateJPEGSize: flag(4), LowMemory: flag(3),
+		}
+		if flag(2) {
+			o.AlphaQuality = r.IntN(101)
+		}
+		if flag(3) {
+			o.PartitionLimit = r.IntN(101)
+		}
+		if flag(3) {
+			o.FilterStrength = 0
+		}
+		if flag(3) {
+			o.Passes = 1 + r.IntN(10)
+			switch r.IntN(3) {
+			case 0:
+				o.TargetSize = 200 + r.IntN(20000)
+			case 1:
+				o.TargetPSNR = 25 + float32(r.IntN(200))/10
+			}
+			o.MinQuality = r.IntN(30)
+			o.MaxQuality = 60 + r.IntN(41)
+		}
+		all = append(all, o)
+	}
+	return all
+}
+
+// randomPlanes makes a picture with planes from a picture with pixels. The colors are not correct, but the areas are
+// similar.
+//
+// Parameters:
+//   - p: the picture.
+func randomPlanes(p *image.NRGBA) (planes *Planes, data []byte) {
+	width, height := p.Rect.Dx(), p.Rect.Dy()
+	uvWidth, uvHeight := (width+1)/2, (height+1)/2
+	size, uvSize := width*height, uvWidth*uvHeight
+	data = make([]byte, 2*size+2*uvSize)
+	planes = &Planes{
+		Width: width, Height: height, YStride: width, UVStride: uvWidth, AStride: width,
+		Y: data[:size], U: data[size:][:uvSize], V: data[size+uvSize:][:uvSize], A: data[size+2*uvSize:],
+	}
+	for i := range size {
+		planes.Y[i], planes.A[i] = p.Pix[4*i+1], p.Pix[4*i+3]
+	}
+	for i := range uvSize {
+		c := p.Pix[p.PixOffset(i%uvWidth*2, i/uvWidth*2):]
+		planes.U[i], planes.V[i] = c[2], c[0]
+	}
+	return planes, data
+}
+
+// TestLossyAgainstC compares compressed files with the files of libwebp. All bytes must be equal.
+func TestLossyAgainstC(t *testing.T) {
+	for n, p := range syntheticImages() {
+		t.Run(p.name, func(t *testing.T) {
+			t.Parallel()
+			width, height := p.Rect.Dx(), p.Rect.Dy()
+			planes, data := randomPlanes(p.NRGBA)
+			count := 20
+			if width*height > 40000 {
+				count = 6
+			}
+			options := lossyOptions(rand.New(rand.NewPCG(uint64(n), 3)), count)
+			var requests [][]byte
+			for _, o := range options {
+				requests = append(requests, encodeRequest(width, height, false, p.Pix, o),
+					encodeRequest(width, height, true, data, o))
+			}
+			for i, want := range oracletest.Run(t, "encode", requests) {
+				o := options[i/2]
+				var got []byte
+				var err error
+				if i%2 == 0 {
+					got, err = EncodeRGBA(p.Pix, width, height, p.Stride, o)
+				} else {
+					got, err = EncodeYUV(planes, o)
+				}
+				check(t, err)
+				if !bytes.Equal(got, want) {
+					t.Errorf("%+v, planes %v: the file has %d bytes and is different from the file of libwebp with %d bytes",
+						*o, i%2 == 1, len(got), len(want))
+				}
+			}
+		})
+	}
+}
+
+// TestLossyRoundTrip decodes compressed pictures and makes sure that they are similar to the source.
+func TestLossyRoundTrip(t *testing.T) {
+	images := syntheticImages()
+	for _, name := range []string{"smooth wave 130x170", "transparent 170x120"} {
+		i := slices.IndexFunc(images, func(p namedImage) bool { return p.name == name })
+		planes, _ := randomPlanes(images[i].NRGBA)
+		for method := range 7 {
+			o := NewEncodeOptions()
+			o.Method, o.Quality, o.Exact, o.Threads = method, 90, true, method%2 == 0
+			file, err := EncodeYUV(planes, o)
+			check(t, err)
+			got, err := DecodeYUV(file, nil)
+			check(t, err)
+			if name == "transparent 170x120" && !bytes.Equal(got.A, planes.A) {
+				t.Errorf("%s, method %d: the alpha values are not the same", name, method)
+			}
+			sum := 0
+			for y := range planes.Height {
+				for x := range planes.Width {
+					d := int(planes.Y[y*planes.YStride+x]) - int(got.Y[y*got.YStride+x])
+					sum += d * d
+				}
+			}
+			if limit := 15 * len(planes.Y); sum > limit { // This is a signal-to-noise ratio of 36 dB.
+				t.Errorf("%s, method %d: the sum of the errors is %d, and the limit is %d", name, method, sum, limit)
+			}
+		}
+	}
+}
+
+// TestTargetSize makes sure that the encoder finds the quality for a size.
+func TestTargetSize(t *testing.T) {
+	images := syntheticImages()
+	p := images[len(images)-1]
+	for _, method := range []int{1, 4} {
+		o := NewEncodeOptions()
+		o.Method, o.Passes, o.TargetSize = method, 10, 12000
+		file, err := EncodeRGBA(p.Pix, p.Rect.Dx(), p.Rect.Dy(), p.Stride, o)
+		check(t, err)
+		if len(file) < 11000 || len(file) > 13000 {
+			t.Errorf("method %d: the file has %d bytes", method, len(file))
+		}
+	}
+}
+
 // BenchmarkEncodeLossless measures the speed for some levels.
 func BenchmarkEncodeLossless(b *testing.B) {
 	images := syntheticImages()
@@ -229,6 +395,25 @@ func BenchmarkEncodeLossless(b *testing.B) {
 			if err := o.SetLosslessLevel(level); err != nil {
 				b.Fatal(err)
 			}
+			b.SetBytes(int64(len(p.Pix)))
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := EncodeRGBA(p.Pix, p.Rect.Dx(), p.Rect.Dy(), p.Stride, o); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+// BenchmarkEncodeLossy measures the speed for all methods.
+func BenchmarkEncodeLossy(b *testing.B) {
+	images := syntheticImages()
+	p := images[len(images)-1]
+	for method := range 7 {
+		b.Run(fmt.Sprintf("method %d", method), func(b *testing.B) {
+			o := NewEncodeOptions()
+			o.Method = method
 			b.SetBytes(int64(len(p.Pix)))
 			b.ReportAllocs()
 			for b.Loop() {

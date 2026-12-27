@@ -1,6 +1,6 @@
 # webp
 
-This library opens WebP pictures and animations, saves pictures without loss of quality, and changes the information that is stored with them. It is a Go version of Google's [libwebp](https://developers.google.com/speed/webp), which browsers and image programs use.
+This library opens WebP pictures and animations, saves pictures, and changes the information that is stored with them. It is a Go version of Google's [libwebp](https://developers.google.com/speed/webp), which browsers and image programs use.
 
 **This is not the official project.** Google and the authors of go-webp do not make or endorse it.
 
@@ -8,12 +8,13 @@ This library opens WebP pictures and animations, saves pictures without loss of 
 
 - Open WebP pictures, with and without transparency.
 - Open a part of a picture, or make it larger or smaller while you open it.
+- Save pictures as very small files. You select the quality, or the size of the file.
 - Save pictures without loss of quality, or with changes that are difficult to see. You select between speed and a small file.
 - Play animations frame by frame.
 - Read, add and remove color profiles, camera data and other metadata.
-- Put frames together to make an animation, or take frames out of it.
+- Put compressed frames together to make an animation, or take frames out of it.
 
-The library cannot save pictures in the smaller format with loss of quality yet. That is the next step.
+The library cannot make a complete animation from pictures yet. That is the next step.
 
 ## Why use it
 
