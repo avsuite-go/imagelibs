@@ -75,6 +75,7 @@ err := jxl.Encode(w, jxl.Image{Pixels: pixels, Stride: stride}, jxl.EncodeOption
 - Lossless files can have 16-bit and 32-bit floating point samples, also with infinite values and NaN.
 - The file always contains the number of bits per sample that the caller gives. Before, the encoder decreased it if the samples permitted that.
 - BT.709 and parametric ICC curves continue below 0 and above 1 in the same way as in libjxl.
+- Infinite values become white in 8-bit samples on all processors. Before, they became black on ARM64.
 - The caller can set the largest number of pixels.
 - The environment variables for tests are not available.
 

@@ -230,7 +230,7 @@ func q8(v float32) uint8 {
 // tf8 maps linear values to 8-bit output codes q8(f(v)) with one lookup:
 // cell k of [k/tf8Size, (k+1)/tf8Size) holds the code at its start and the
 // value from which the code is one higher (+Inf if none); cell tf8Size
-// holds the code of values >= 1. Values below slowBelow (cells where the
+// is for values >= 1. Values below slowBelow (cells where the
 // code steps more than once, near zero for power-law curves) are computed
 // directly.
 type tf8 struct {
@@ -256,6 +256,12 @@ func buildTF8(f func(float32) float32) *tf8 {
 	inf := float32(math.Inf(1))
 	for k := range t.thr {
 		t.code[k], t.thr[k] = 255, inf
+	}
+	// Values >= 1 always reach 255 through the step at 0. A step at +Inf would
+	// give Inf - Inf for an infinite value, and the sign of this NaN is
+	// different on x86-64 and ARM64.
+	for k := tf8Size; k < len(t.thr); k++ {
+		t.code[k], t.thr[k] = 254, 0
 	}
 	for k := 0; k < tf8Size; k++ {
 		lo, hi := float32(k)/tf8Size, float32(k+1)/tf8Size
