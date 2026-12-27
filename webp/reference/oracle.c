@@ -16,9 +16,11 @@
  *   decode    The request has 12 numbers of the type int32, which are the
  *             fields of DecodeOptions and a flag for YUV, and a file. The
  *             answer has the pixels, or the planes Y, U, V and A.
- *   encode    The request has 7 numbers of the type int32, which are the
- *             width, the height and the fields of EncodeOptions, and RGBA
- *             pixels. The answer is the file.
+ *   encode    The request has 26 numbers of the type int32, which are the
+ *             width, the height, a flag for YUV and options, 2 numbers of the
+ *             type float for the quality and the signal-to-noise ratio, and
+ *             RGBA pixels or the planes Y, U, V and A. The answer is the file,
+ *             or nothing after an error.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -155,30 +157,67 @@ static void decode(const WebPData* request, Buffer* out) {
   WebPFreeDecBuffer(&c.output);
 }
 
+/* Copy a plane without space between its rows. */
+static const uint8_t* load(const uint8_t* src, uint8_t* dst, int stride, int width, int height) {
+  for (int y = 0; y < height; ++y, src += width) memcpy(dst + y * stride, src, width);
+  return src;
+}
+
 /* Compress one picture. */
 static void encode(const WebPData* request, Buffer* out) {
-  int32_t o[7];
+  int32_t o[26];
+  float f[2];
   WebPConfig c;
   WebPPicture p;
   WebPMemoryWriter w;
-  if (request->size < sizeof(o) || !WebPConfigInit(&c) || !WebPPictureInit(&p)) die("wrong request");
+  const uint8_t* data = request->bytes + sizeof(o) + sizeof(f);
+  if (request->size < sizeof(o) + sizeof(f) || !WebPConfigInit(&c) || !WebPPictureInit(&p)) die("wrong request");
   memcpy(o, request->bytes, sizeof(o));
-  if (request->size != sizeof(o) + (size_t)4 * o[0] * o[1]) die("wrong number of pixels");
+  memcpy(f, request->bytes + sizeof(o), sizeof(f));
   p.width = o[0];
   p.height = o[1];
-  c.lossless = o[2];
-  c.quality = o[3];
+  p.use_argb = !o[2];
+  c.lossless = o[3];
   c.method = o[4];
   c.near_lossless = o[5];
   c.exact = o[6];
-  p.use_argb = c.lossless;
+  c.target_size = o[7];
+  c.pass = o[8];
+  c.qmin = o[9];
+  c.qmax = o[10];
+  c.segments = o[11];
+  c.sns_strength = o[12];
+  c.preprocessing = o[13];
+  c.filter_strength = o[14];
+  c.filter_sharpness = o[15];
+  c.filter_type = o[16];
+  c.autofilter = o[17];
+  c.use_sharp_yuv = o[18];
+  c.alpha_compression = o[19];
+  c.alpha_filtering = o[20];
+  c.alpha_quality = o[21];
+  c.partitions = o[22];
+  c.partition_limit = o[23];
+  c.emulate_jpeg_size = o[24];
+  c.low_memory = o[25];
+  c.quality = f[0];
+  c.target_PSNR = f[1];
   p.writer = WebPMemoryWrite;
   p.custom_ptr = &w;
   WebPMemoryWriterInit(&w);
-  if (!WebPPictureImportRGBA(&p, request->bytes + sizeof(o), 4 * p.width) || !WebPEncode(&c, &p)) {
-    die("the picture cannot be compressed");
+  if (p.use_argb) {
+    if (!WebPPictureImportRGBA(&p, data, 4 * p.width)) die("no pixels");
+    data += (size_t)4 * p.width * p.height;
+  } else {
+    p.colorspace = WEBP_YUV420A;
+    if (!WebPPictureAlloc(&p)) die("no planes");
+    data = load(data, p.y, p.y_stride, p.width, p.height);
+    data = load(data, p.u, p.uv_stride, (p.width + 1) / 2, (p.height + 1) / 2);
+    data = load(data, p.v, p.uv_stride, (p.width + 1) / 2, (p.height + 1) / 2);
+    data = load(data, p.a, p.a_stride, p.width, p.height);
   }
-  append(out, w.mem, w.size);
+  if (data != request->bytes + request->size) die("wrong number of pixels");
+  if (WebPEncode(&c, &p)) append(out, w.mem, w.size);
   WebPMemoryWriterClear(&w);
   WebPPictureFree(&p);
 }
