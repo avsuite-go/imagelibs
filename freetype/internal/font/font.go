@@ -73,6 +73,7 @@ type Info struct {
 	Tricky                                bool // the font has only correct shapes if its hinting program runs
 	Vertical                              bool // the font has metrics for vertical text
 	HasKerning                            bool
+	HasNames                              bool // the glyphs have names
 	UnitsPerEM                            int64
 	Box                                   outline.Box
 	Ascender, Descender, Height           int64
@@ -170,8 +171,8 @@ type Driver interface {
 	// Info returns the properties of the font.
 	Info() *Info
 	// SetSize selects the size of the em square in 1/64 pixel, and returns the properties of the font at this size.
-	// The resolution has the unit dots per inch. Only hinting programs use it.
-	SetSize(width, height int64, resolution int) (SizeMetrics, error)
+	// The resolutions have the unit dots per inch. Only hinting programs use them.
+	SetSize(width, height int64, xResolution, yResolution int) (SizeMetrics, error)
 	// Load loads a glyph.
 	Load(glyph int, mode Mode, g *Glyph) error
 	// Kerning returns the correction of the distance between two glyphs in font units.

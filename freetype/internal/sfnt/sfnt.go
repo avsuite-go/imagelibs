@@ -249,6 +249,7 @@ func (f *Font) readTables() error {
 	post := f.Table("post")
 	if len(post) >= 32 {
 		f.postFormat = post.U32(0)
+		f.HasNames = f.postFormat != 0x30000
 		f.UnderlineThickness = int64(post.I16(10))
 		f.UnderlinePosition = int64(post.I16(8)) - f.UnderlineThickness/2
 		f.FixedWidth = post.U32(12) != 0
@@ -355,7 +356,7 @@ func (f *Font) addNameCharmap() {
 			return
 		}
 	}
-	if f.postFormat == 0 || f.postFormat == 0x30000 {
+	if !f.HasNames {
 		return
 	}
 	if m := psnames.NewCharmap(f.Glyphs, f.GlyphName); m != nil {

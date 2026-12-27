@@ -172,7 +172,7 @@ func (f *Font) AutoHint(light bool) bool {
 }
 
 // SetSize selects the size of the em square in 1/64 pixel.
-func (f *Font) SetSize(width, height int64, resolution int) (font.SizeMetrics, error) {
+func (f *Font) SetSize(width, height int64, xResolution, yResolution int) (font.SizeMetrics, error) {
 	size, strike, err := f.SelectSize(width, height)
 	if err != nil {
 		return size, err
@@ -191,8 +191,9 @@ func (f *Font) SetSize(width, height int64, resolution int) (font.SizeMetrics, e
 		h.MaxAdvance = fixed.PixRound(fixed.Mul(f.MaxAdvance, h.XScale))
 	}
 	f.hinted = h
-	if resolution == 0 {
-		resolution = 72
+	resolution := yResolution
+	if h.XPPEM > h.YPPEM {
+		resolution = xResolution
 	}
 	f.interp.setSize(h, resolution)
 	return size, nil

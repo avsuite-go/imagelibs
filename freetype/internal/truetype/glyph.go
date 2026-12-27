@@ -556,8 +556,8 @@ func (l *loader) placePart(q *part, base, start int) error {
 		return nil
 	}
 	if q.scaled() && q.flags&partScaledOffset != 0 {
-		d.X = fixed.Mul(d.X, fixed.Hypot(q.matrix.XX, q.matrix.XY))
-		d.Y = fixed.Mul(d.Y, fixed.Hypot(q.matrix.YY, q.matrix.YX))
+		d.X = fixed.Mul(d.X, fixed.Vector{X: q.matrix.XX, Y: q.matrix.XY}.Length())
+		d.Y = fixed.Mul(d.Y, fixed.Vector{X: q.matrix.YY, Y: q.matrix.YX}.Length())
 	}
 	if !l.mode.Unscaled {
 		d = fixed.Vector{X: fixed.Mul(d.X, l.size.XScale), Y: fixed.Mul(d.Y, l.size.YScale)}

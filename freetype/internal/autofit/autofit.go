@@ -266,7 +266,7 @@ func (h *hints) stemWidths(d dimension) []width {
 //   - threshold: the largest difference of similar widths.
 func joinWidths(table []int64, threshold int64) []width {
 	if len(table) == 0 {
-		return nil
+		return []width{{}} // the C library does the same
 	}
 	sortPositions(table)
 	if n := len(table); n > 1 {

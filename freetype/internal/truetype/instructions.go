@@ -291,7 +291,7 @@ func (m *interp) shiftZone(n uint32) {
 	case m.gep[2] == 0:
 		limit = len(z.cur)
 	case len(z.contours) > 0:
-		limit = z.contours[len(z.contours)-1] + 1
+		limit = z.contourEnd(len(z.contours)-1) + 1
 	}
 	m.shiftRange(0, limit, false)
 }

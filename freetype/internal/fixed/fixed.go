@@ -111,8 +111,8 @@ func Sqrt(v uint32) uint32 {
 	}
 }
 
-// Hypot returns an approximate length of the vector (x, y).
-func Hypot(x, y int64) int64 {
+// roughLength returns an approximate length of the vector (x, y).
+func roughLength(x, y int64) int64 {
 	x, y = Abs(x), Abs(y)
 	if x > y {
 		return x + 3*y>>3
@@ -126,6 +126,6 @@ func Hypot(x, y int64) int64 {
 //   - inX, inY: the vector before the corner.
 //   - outX, outY: the vector after the corner.
 func CornerIsFlat(inX, inY, outX, outY int64) bool {
-	sum := Hypot(inX+outX, inY+outY)
-	return Hypot(inX, inY)+Hypot(outX, outY)-sum < sum>>4
+	sum := roughLength(inX+outX, inY+outY)
+	return roughLength(inX, inY)+roughLength(outX, outY)-sum < sum>>4
 }

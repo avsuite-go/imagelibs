@@ -433,7 +433,7 @@ func (m *interp) ratio() int64 {
 	case m.proj.x == 0:
 		return m.yRatio
 	}
-	return fixed.Hypot(mul14(m.xRatio, m.proj.x), mul14(m.yRatio, m.proj.y))
+	return fixed.Vector{X: mul14(m.xRatio, m.proj.x), Y: mul14(m.yRatio, m.proj.y)}.Length()
 }
 
 // currentPPEM returns the size in the direction of the projection.
