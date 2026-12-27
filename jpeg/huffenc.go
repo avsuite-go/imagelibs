@@ -251,6 +251,17 @@ func magnitude(v int) (size, extra int) {
 	return bits.Len(uint((v ^ sign) - sign)), v + sign
 }
 
+// nonZero returns a number in which bit k is 1 if the AC coefficient k in zigzag order is not zero. Most coefficients
+// are zero, thus a loop over the bits is faster than a loop with a comparison for each coefficient.
+func (b *block) nonZero() uint64 {
+	mask := uint64(0)
+	for k := blockSize - 1; k > 0; k-- {
+		v := uint32(int32(b[zigzag[k]&63]))
+		mask = mask<<1 | uint64((v|-v)>>31)
+	}
+	return mask << 1
+}
+
 // huffmanEncoder encodes sequential scans.
 type huffmanEncoder struct {
 	huffOutput
@@ -289,24 +300,21 @@ func (e *huffmanEncoder) encodeBlock(b *block, ci, dc, ac int) error {
 		return errCoefTooLarge
 	}
 	e.symbol(classDC, dc, size, extra, uint(size))
-	run := 0
-	for _, pos := range zigzag[1:blockSize] {
-		v := int(b[pos&63])
-		if v == 0 {
-			run++
-			continue
-		}
+	last := 0 // position of the last coefficient that is not zero
+	for rest := b.nonZero(); rest != 0; rest &= rest - 1 {
+		k := bits.TrailingZeros64(rest)
+		run := k - last - 1
+		last = k
 		for ; run > 15; run -= 16 {
 			e.symbol(classAC, ac, 0xF0, 0, 0)
 		}
-		size, extra := magnitude(v)
+		size, extra := magnitude(int(b[zigzag[k]&63]))
 		if size > limit {
 			return errCoefTooLarge
 		}
 		e.symbol(classAC, ac, run<<4|size, extra, uint(size))
-		run = 0
 	}
-	if run > 0 {
+	if last < blockSize-1 {
 		e.symbol(classAC, ac, 0, 0, 0) // end of the block
 	}
 	return nil

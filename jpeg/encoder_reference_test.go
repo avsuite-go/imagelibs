@@ -149,7 +149,7 @@ func TestEncodeReference(t *testing.T) {
 		t.Run(strings.ReplaceAll(args, " ", ","), func(t *testing.T) {
 			t.Parallel()
 			samples := testSamples(o.Width, o.Height, o.Components, o.Precision)
-			want, wantErr := runReference(t, samples, true, args)
+			want, wantErr := runReference(t, samples, args)
 			got, err := encodeAll(samples, o)
 			if err != nil || wantErr != nil {
 				if err == nil || wantErr == nil {

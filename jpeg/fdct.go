@@ -21,7 +21,7 @@ func newForwardDCT[S sample](method DCTMethod, quant *QuantTable, precision int)
 	case method == DCTFloat:
 		return newFloatFDCT[S](r, quant)
 	case precision == 8:
-		return newIntFDCT[S, int16](r, method, quant)
+		return withVectorFDCT(newIntFDCT[S, int16](r, method, quant), quant)
 	}
 	return newIntFDCT[S, int32](r, method, quant)
 }
@@ -69,7 +69,7 @@ type intFDCT[S sample, T int16 | int32] struct {
 // newIntFDCT makes an intFDCT.
 //
 // Parameters: r holds the values for the precision; method is DCTSlow or DCTFast; quant is the quantization table.
-func newIntFDCT[S sample, T int16 | int32](r sampleRange, method DCTMethod, quant *QuantTable) forwardDCT[S] {
+func newIntFDCT[S sample, T int16 | int32](r sampleRange, method DCTMethod, quant *QuantTable) *intFDCT[S, T] {
 	t := &intFDCT[S, T]{sampleRange: r, fast: method == DCTFast}
 	for i, q := range quant {
 		// The transforms give results that are 8 times too large.

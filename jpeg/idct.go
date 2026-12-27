@@ -80,7 +80,7 @@ func newInverseDCT[S sample](size int, method DCTMethod, quant *QuantTable, prec
 	if size == dctSize && method == DCTFloat {
 		return newFloatIDCT[S](r, quant)
 	}
-	return newSlowIDCT[S](r, quant, size)
+	return withVectorIDCT(newSlowIDCT[S](r, quant, size))
 }
 
 // zeroAC tells if a column has only a DC coefficient.
@@ -101,12 +101,14 @@ type slowIDCT[S sample] struct {
 	size   int
 	extra  uint // number of additional fraction bits of the kernel
 	kernel idctKernel
+	in     [8]int  // input of the kernel
+	out    [16]int // output of the kernel
 }
 
 // newSlowIDCT makes a slowIDCT.
 //
 // Parameters: r holds the values for the precision; quant is the quantization table; size is the output size.
-func newSlowIDCT[S sample](r sampleRange, quant *QuantTable, size int) inverseDCT[S] {
+func newSlowIDCT[S sample](r sampleRange, quant *QuantTable, size int) *slowIDCT[S] {
 	kernels := [...]idctKernel{
 		nil, idct1, idct2, idct3, idct4, idct5, idct6, idct7, idct8,
 		idct9, idct10, idct11, idct12, idct13, idct14, idct15, idct16,
@@ -127,10 +129,22 @@ func newSlowIDCT[S sample](r sampleRange, quant *QuantTable, size int) inverseDC
 	return t
 }
 
+// fill makes the samples of a block that has only a DC coefficient.
+//
+// Parameters: dc is the coefficient; dst and stride are the same as for transform.
+func (t *slowIDCT[S]) fill(dc int, dst []S, stride int) {
+	v := S(t.limit((dc + 4) >> 3))
+	for y := range t.size {
+		row := dst[y*stride:][:t.size]
+		for x := range row {
+			row[x] = v
+		}
+	}
+}
+
 // transform implements inverseDCT.
 func (t *slowIDCT[S]) transform(coef *block, dst []S, stride int) {
-	var in [8]int
-	var out [16]int
+	in, out := &t.in, &t.out
 	var work [16][8]int32
 	cols := dctSize
 	if t.extra == 0 {
@@ -152,29 +166,23 @@ func (t *slowIDCT[S]) transform(coef *block, dst []S, stride int) {
 			in[y&7] = int(coef[(y*8+x)&63]) * int(t.quant[(y*8+x)&63])
 		}
 		in[0] = in[0]<<constBits + 1<<(constBits-t.pass1Bits-1)
-		t.kernel(&in, &out)
+		t.kernel(in, out)
 		for y := range t.size {
 			work[y&15][x&7] = int32(out[y&15] >> shift)
 		}
 	}
 	round := 1 << (t.pass1Bits + 2)
 	if flat {
-		v := S(t.limit((int(work[0][0]) + round) >> (t.pass1Bits + 3)))
-		for y := range t.size {
-			row := dst[y*stride:][:t.size]
-			for x := range row {
-				row[x] = v
-			}
-		}
+		t.fill(int(coef[0])*int(t.quant[0]), dst, stride)
 		return
 	}
 	shift = constBits + t.pass1Bits + 3 + t.extra
 	for y := range t.size {
 		w := &work[y&15]
-		in = [8]int{
+		*in = [8]int{
 			(int(w[0]) + round) << constBits, int(w[1]), int(w[2]), int(w[3]), int(w[4]), int(w[5]), int(w[6]), int(w[7]),
 		}
-		t.kernel(&in, &out)
+		t.kernel(in, out)
 		row := dst[y*stride:][:t.size]
 		for x := range row {
 			row[x] = S(t.limit(out[x&15] >> shift))

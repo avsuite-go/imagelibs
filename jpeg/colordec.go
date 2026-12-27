@@ -117,7 +117,7 @@ type yccToRGB[S sample] struct{ colorBase }
 // convert implements colorConverter.
 func (c *yccToRGB[S]) convert(dst []S, src [][]S) {
 	n := len(dst) / 3
-	done := yccRowToRGB(dst, src[0][:n], src[1][:n], src[2][:n], c.center)
+	done := yccRowToRGB(dst, src[0][:n], src[1][:n], src[2][:n])
 	yccPixels(&c.colorBase, dst[done*3:], src[0][done:n], src[1][done:n], src[2][done:n], 3, 0)
 }
 

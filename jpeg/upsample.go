@@ -92,10 +92,10 @@ func (u *smoothH2V1[S]) row(y int) []S {
 	return u.buf
 }
 
-// interpolateH2V1Plain calculates all output samples but the first two and the last two.
+// interpolateH2V1 calculates all output samples but the first two and the last two.
 //
 // Parameters: out gets the samples; in holds the input samples.
-func interpolateH2V1Plain[S sample](out, in []S) {
+func interpolateH2V1[S sample](out, in []S) {
 	for x := 1; x < len(in)-1; x++ {
 		v := int(in[x]) * 3
 		out[2*x] = S((v + int(in[x-1]) + 1) >> 2)
@@ -158,10 +158,10 @@ func (u *smoothH2V2[S]) row(y int) []S {
 	return u.buf
 }
 
-// interpolateH2V2Plain calculates all output samples but the first two and the last two.
+// interpolateH2V2 calculates all output samples but the first two and the last two.
 //
 // Parameters: out gets the samples; near and far are the nearest and the second nearest input row.
-func interpolateH2V2Plain[S sample](out, near, far []S) {
+func interpolateH2V2[S sample](out, near, far []S) {
 	last := int(near[0])*3 + int(far[0])
 	this := int(near[1])*3 + int(far[1])
 	for x := 1; x < len(near)-1; x++ {

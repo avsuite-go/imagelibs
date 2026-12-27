@@ -275,7 +275,11 @@ func (c *rgbToYCC[S]) split(dst [][]S, src []S) {
 	cb, cr := dst[1][:len(luma)], dst[2][:len(luma)]
 	// The rounding value is a little less than 0.5, thus the largest result stays in the range.
 	offset := c.center<<colorBits + colorHalf - 1
-	for x := range luma {
+	done := 0
+	if c.step == 3 {
+		done = rgbRowToYCC(luma, cb, cr, src)
+	}
+	for x := done; x < len(luma); x++ {
 		p := src[x*c.step:][:3]
 		r, g, b := int(p[0])^c.invert, int(p[1])^c.invert, int(p[2])^c.invert
 		luma[x] = S((r*rToY + g*gToY + b*bToY + colorHalf) >> colorBits)

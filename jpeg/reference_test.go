@@ -27,14 +27,13 @@ func referenceProgram(t testing.TB) string {
 
 // runReference starts the C program. It returns the output, and an error if the C library reports one.
 //
-// Parameters: t is the test; input is the standard input; plain disables the vector code of the C library; args are the
+// Parameters: t is the test; input is the standard input; args are the
 // arguments, separated by spaces.
-func runReference(t testing.TB, input []byte, plain bool, args string) ([]byte, error) {
+func runReference(t testing.TB, input []byte, args string) ([]byte, error) {
 	cmd := exec.Command(referenceProgram(t), strings.Fields(args)...)
 	cmd.Stdin = bytes.NewReader(input)
-	if plain {
-		cmd.Env = append(os.Environ(), "JSIMD_FORCENONE=1")
-	}
+	// The plain C code gives the same results on each processor. The vector code can be different for damaged files.
+	cmd.Env = append(os.Environ(), "JSIMD_FORCENONE=1")
 	var message bytes.Buffer
 	cmd.Stderr = &message
 	out, err := cmd.Output()
@@ -55,9 +54,9 @@ type picture struct {
 
 // decodeReference decodes with the C library.
 //
-// Parameters: t is the test; file is the JPEG file; plain disables the vector code; args are the options.
-func decodeReference(t testing.TB, file []byte, plain bool, args string) (*picture, error) {
-	out, err := runReference(t, file, plain, "decode "+args)
+// Parameters: t is the test; file is the JPEG file; args are the options.
+func decodeReference(t testing.TB, file []byte, args string) (*picture, error) {
+	out, err := runReference(t, file, "decode "+args)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +177,7 @@ func encodeReference(t testing.TB, width, height, comps, bits int, args string) 
 	t.Helper()
 	in := map[int]int{1: 1, 3: 2, 4: 4}[comps]
 	args = fmt.Sprintf("encode width=%d height=%d comps=%d bits=%d in=%d %s", width, height, comps, bits, in, args)
-	file, err := runReference(t, testSamples(width, height, comps, bits), false, args)
+	file, err := runReference(t, testSamples(width, height, comps, bits), args)
 	if err != nil {
 		t.Fatalf("%s: %v", args, err)
 	}
@@ -281,7 +280,7 @@ func TestDecodeReference(t *testing.T) {
 			file := encodeReference(t, f.width, f.height, f.comps, f.bits, f.args)
 			for _, c := range decodeCases(f) {
 				t.Run(strings.ReplaceAll(c.args, " ", ","), func(t *testing.T) {
-					want, wantErr := decodeReference(t, file, true, c.args)
+					want, wantErr := decodeReference(t, file, c.args)
 					got, err := decodeAll(file, c.opts)
 					if (err != nil) != (wantErr != nil) {
 						t.Fatalf("got error %v, the C library has %v", err, wantErr)
@@ -304,7 +303,7 @@ func TestDecodeDamagedReference(t *testing.T) {
 			rng := rand.New(rand.NewPCG(1, uint64(len(file))))
 			for i := range damagedFiles {
 				damaged := damage(rng, file, i)
-				want, wantErr := decodeReference(t, damaged, true, "")
+				want, wantErr := decodeReference(t, damaged, "")
 				got, err := decodeAll(damaged, DecodeOptions{})
 				if (err != nil) != (wantErr != nil) {
 					t.Errorf("damage %d: got error %v, the C library has %v", i, err, wantErr)
