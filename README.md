@@ -26,6 +26,16 @@ All libraries are ready to use. The project is new, so their functions can still
 - **Easy to include:** each library is separate, so you get only the parts that you use.
 - **Same results:** the tests compare each library with its C version.
 
+## Get the full speed
+
+JPEG, JPEG 2000 and JPEG XL pictures are faster if you build your program with this setting:
+
+```sh
+GOEXPERIMENT=simd go build
+```
+
+The results are the same without it.
+
 ## Licence
 
 Each library has the licence of its original. All of them permit use in commercial products with closed source code. [LICENSING.md](LICENSING.md) tells you what you must do.

@@ -56,6 +56,18 @@ Install the Go version that `go.work` gives. Then use these commands:
 
 Add `M=webp` to use only one module. `make` enables the vector package of Go. Set `GOEXPERIMENT=nosimd` to use only plain Go code.
 
+## Vector code
+
+A module cannot enable the vector package of Go for the programs that import it. If you do not use `make`, set `GOEXPERIMENT=simd` in the build command of the program, or one time with `go env -w GOEXPERIMENT=simd`. Without this, the libraries use plain Go code and give the same results. When the program runs, the libraries find out if the processor has the necessary instructions.
+
+| Module | Processors with vector code |
+| --- | --- |
+| `jpeg` | x86-64 with AVX2, ARM64 |
+| `jxl` | x86-64 with AVX2 and FMA |
+| `openjpeg` | All processors that the package `simd` supports |
+
+The other modules have only plain Go code. The repository has no assembly code.
+
 ## CI
 
 - A pull request tests only the changed packages and the packages that import them. The program `affected` finds them. A change of a workflow or of the Go version tests all modules.
