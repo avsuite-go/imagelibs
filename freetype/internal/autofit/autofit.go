@@ -313,7 +313,9 @@ func (f *Hinter) checkDigits(m *styleMetrics) {
 			continue
 		}
 		advance := int64(0)
-		if glyph := f.unscaled(g); glyph != nil {
+		if a, ok := f.driver.(font.Advancer); ok {
+			advance = a.Advance(g)
+		} else if glyph := f.unscaled(g); glyph != nil {
 			advance = glyph.Metrics.Advance
 		}
 		if first < 0 {

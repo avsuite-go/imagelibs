@@ -53,6 +53,28 @@ type Mapping interface {
 	Next(code uint32) (uint32, int)
 }
 
+// ByteMap is a Mapping for characters with one byte. It has the glyph for each character.
+type ByteMap [256]int
+
+// Index implements the interface Mapping.
+func (m *ByteMap) Index(code uint32) int {
+	if code < 256 {
+		return m[code]
+	}
+	return 0
+}
+
+// Next implements the interface Mapping.
+func (m *ByteMap) Next(code uint32) (uint32, int) {
+	for code < 255 {
+		code++
+		if g := m[code]; g != 0 {
+			return code, g
+		}
+	}
+	return code, 0
+}
+
 // Charmap is a table that connects characters with glyphs.
 type Charmap struct {
 	Mapping
@@ -132,6 +154,7 @@ type Mode struct {
 	NoHinting  bool
 	Monochrome bool // use hints for pictures without gray levels
 	NoBitmap   bool // do not use a picture from the font
+	OnlyBitmap bool // report an error if the font has no picture
 	Vertical   bool // use the metrics for vertical text
 }
 
@@ -182,6 +205,47 @@ type Driver interface {
 	// AutoHint tells if the automatic hinter is better for this font than the hints in the font.
 	// The value light is true for hints that change only the vertical direction.
 	AutoHint(light bool) bool
+}
+
+// Attacher is a Driver that can use the metrics in a second file.
+type Attacher interface {
+	// Attach reads the metrics from the contents of the file.
+	Attach(file []byte) error
+}
+
+// Advancer is a Driver with a separate function for the advance of glyphs. Its result can be different from the result
+// of Load.
+type Advancer interface {
+	// Advance returns the advance of a glyph in font units, or 0 if it is not known.
+	Advance(glyph int) int64
+}
+
+// StyleName finds the style in the full name of a font.
+//
+// Parameters:
+//   - family: the name of the family.
+//   - full: the full name, which starts with the family.
+//
+// The value same is true if the full name has only the family.
+func StyleName(family, full string) (style string, same bool) {
+	separator := func(c byte) bool { return c == ' ' || c == '-' }
+	i, j := 0, 0
+	for i < len(full) {
+		switch {
+		case j < len(family) && full[i] == family[j]:
+			i++
+			j++
+		case separator(full[i]):
+			i++
+		case j < len(family) && separator(family[j]):
+			j++
+		case j == len(family):
+			return full[i:], false
+		default:
+			return "", false
+		}
+	}
+	return "", true
 }
 
 // UnicodeCharmap returns the best Unicode character map of a font, or nil.

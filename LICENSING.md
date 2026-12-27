@@ -4,6 +4,7 @@ Each directory with a library is a separate Go module, and has the licence of th
 
 | Module | Origin | Licence | Text |
 | --- | --- | --- | --- |
+| `freetype` | FreeType | FreeType Project License | [freetype/LICENSE](freetype/LICENSE), [freetype/NOTICE](freetype/NOTICE) |
 | `jpeg` | libjpeg-turbo | IJG and BSD-3-Clause | [jpeg/LICENSE](jpeg/LICENSE), [jpeg/README.ijg](jpeg/README.ijg) |
 | `jxl` | libjxl, gojxl and Brotli | BSD (3 clauses) and MIT | [jxl/LICENSE](jxl/LICENSE) |
 | `lcms` | Little CMS, golittlecms and Arm Optimized Routines | MIT | [lcms/LICENSE](lcms/LICENSE) |
@@ -16,6 +17,8 @@ The files outside these modules, such as the scripts and the CI configuration, h
 ## If you distribute a program
 
 Include the copyright notice and the licence text of each library that your program contains.
+
+The FreeType Project License has one more condition: the documentation of your program must say that it uses FreeType. The file `freetype/NOTICE` has the sentence for this. The other licence of FreeType is the GPL, and this repository does not use it.
 
 This page is a summary and not legal advice. The licence texts have priority.
 

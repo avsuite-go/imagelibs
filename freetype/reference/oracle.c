@@ -6,7 +6,7 @@
  * a line "STATUS LENGTH" and then the answer, which is text. STATUS is 1 if there was no error.
  *
  *   open    data: a font. settings: the number of the font in the file. The answer has the properties of the font.
- *   attach  data: a file with metrics for the open font.
+ *   attach  data: a file with metrics for the open font. The answer has the new properties of the font.
  *   size    settings: WIDTH HEIGHT XRESOLUTION YRESOLUTION. The answer has the properties of the size.
  *   matrix  settings: XX XY YX YY DX DY. It sets the transformation of the font.
  *   kerning settings: FIRST LAST STEP. The answer has the kerning of pairs of glyphs.
@@ -238,6 +238,8 @@ static int run(const char *command, const char *settings, FT_Byte *data, FT_Long
         FT_Open_Args args = {.flags = FT_OPEN_MEMORY, .memory_base = data, .memory_size = size};
         int failed = FT_Attach_Stream(face, &args);
         free(data);
+        if (!failed)
+            describe_font();
         return !failed;
     }
     free(data);

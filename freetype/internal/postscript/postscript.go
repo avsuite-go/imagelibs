@@ -89,11 +89,52 @@ type Size struct {
 	Hinted         bool // use the hints
 }
 
+// NewSize makes the size for a glyph.
+//
+// Parameters:
+//   - m: the size of the font.
+//   - unitsPerEM: the em square of the font.
+//   - mode: the options.
+func NewSize(m *font.SizeMetrics, unitsPerEM int64, mode font.Mode) Size {
+	s := Size{XScale: fixed.One, YScale: fixed.One, UnitsPerEM: unitsPerEM, Scaled: !mode.Unscaled,
+		Hinted: !mode.NoHinting && !mode.Unscaled}
+	if s.Scaled {
+		s.XScale, s.YScale = m.XScale, m.YScale
+	}
+	return s
+}
+
 // Glyph has the results of a program, except the outline.
 type Glyph struct {
 	Width            int32        // the advance of a CFF glyph in font units
 	Hinted           bool         // the unit of the outline is 1/64 pixel. If it is false, the unit is the font unit.
 	Bearing, Advance fixed.Vector // the metrics of a Type 1 glyph in font units, in the format 16.16
+}
+
+// Place applies the matrix of the font and the scales to a glyph, and sets the box in the metrics.
+//
+// Parameters:
+//   - out: the outline.
+//   - m: the metrics, with the advance in font units.
+//   - matrix, offset: the transformation of the font.
+//   - size: the scales.
+//   - scaled: apply the scales.
+func (g *Glyph) Place(out *outline.Outline, m *font.Metrics, matrix *fixed.Matrix, offset fixed.Vector, size Size, scaled bool) {
+	m.LinearAdvance, m.LinearVertAdvance = m.Advance, m.VertAdvance
+	if *matrix != fixed.Identity {
+		out.Transform(matrix)
+		m.Advance, m.VertAdvance = fixed.Mul(m.Advance, matrix.XX), fixed.Mul(m.VertAdvance, matrix.YY)
+	}
+	out.Translate(offset)
+	m.Advance += offset.X
+	m.VertAdvance += offset.Y
+	if scaled {
+		if !g.Hinted {
+			out.Scale(size.XScale, size.YScale)
+		}
+		m.Advance, m.VertAdvance = fixed.Mul(m.Advance, size.XScale), fixed.Mul(m.VertAdvance, size.YScale)
+	}
+	m.SetBox(out.ControlBox())
 }
 
 // Engine runs programs. It keeps memory for the next glyph.

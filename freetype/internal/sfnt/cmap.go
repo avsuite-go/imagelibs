@@ -41,7 +41,7 @@ func findEncoding(platform, id int) font.Encoding {
 }
 
 // cmapReaders has the function that reads each format of a character map. The result is nil if the map is damaged.
-var cmapReaders = map[int]func(b data.Bytes, glyphs int) font.Mapping{
+var cmapReaders = map[int]func(b data.Bytes) font.Mapping{
 	0: readFormat0, 2: readFormat2, 4: readFormat4, 6: readFormat6,
 	8: readFormat8, 10: readFormat10, 12: readFormat12, 13: readFormat13,
 }
@@ -50,8 +50,8 @@ var cmapReaders = map[int]func(b data.Bytes, glyphs int) font.Mapping{
 //
 // Parameters:
 //   - b: the table.
-//   - glyphs: the number of glyphs in the font.
-func readCharmaps(b data.Bytes, glyphs int) []*font.Charmap {
+//   - info: the font. It can get a different number of glyphs later.
+func readCharmaps(b data.Bytes, info *font.Info) []*font.Charmap {
 	var maps []*font.Charmap
 	for i := range b.U16(2) {
 		e := 4 + 8*i
@@ -67,10 +67,10 @@ func readCharmaps(b data.Bytes, glyphs int) []*font.Charmap {
 		if read == nil {
 			continue
 		}
-		if m := read(b[offset:], glyphs); m != nil {
+		if m := read(b[offset:]); m != nil {
 			full := platform == platformMicrosoft && id == 10 || platform == platformUnicode && id == 4 ||
 				platform == platformUnicode && id == 6 && format == 13
-			maps = append(maps, &font.Charmap{Mapping: checked{m, glyphs}, Platform: platform, ID: id,
+			maps = append(maps, &font.Charmap{Mapping: checked{m, info}, Platform: platform, ID: id,
 				Encoding: findEncoding(platform, id), Full: full})
 		}
 	}
@@ -80,12 +80,12 @@ func readCharmaps(b data.Bytes, glyphs int) []*font.Charmap {
 // checked hides the glyphs of a Mapping that the font does not have.
 type checked struct {
 	font.Mapping
-	glyphs int
+	info *font.Info
 }
 
 // Index implements the interface font.Mapping.
 func (c checked) Index(code uint32) int {
-	if g := c.Mapping.Index(code); g < c.glyphs {
+	if g := c.Mapping.Index(code); g < c.info.Glyphs {
 		return g
 	}
 	return 0
@@ -95,10 +95,14 @@ func (c checked) Index(code uint32) int {
 func (c checked) Next(code uint32) (uint32, int) {
 	for {
 		next, g := c.Mapping.Next(code)
-		if g < c.glyphs {
+		if g == 0 || g < c.info.Glyphs {
 			return next, g
 		}
 		code = next
+		if m, ok := c.Mapping.(*groups); ok {
+			// The other glyphs of the range have larger numbers, thus they are not in the font.
+			code = m.list[m.find(code)].last
+		}
 	}
 }
 
@@ -141,7 +145,7 @@ func (t *trimmed) Next(code uint32) (uint32, int) {
 }
 
 // readFormat0 reads a list of 256 glyphs.
-func readFormat0(b data.Bytes, _ int) font.Mapping {
+func readFormat0(b data.Bytes) font.Mapping {
 	if length := b.U16(2); length < 262 || length > len(b) {
 		return nil
 	}
@@ -149,7 +153,7 @@ func readFormat0(b data.Bytes, _ int) font.Mapping {
 }
 
 // readFormat6 reads a list of glyphs with 16-bit characters.
-func readFormat6(b data.Bytes, _ int) font.Mapping {
+func readFormat6(b data.Bytes) font.Mapping {
 	count := b.U16(8)
 	if length := b.U16(2); length > len(b) || length < 10+2*count {
 		return nil
@@ -158,7 +162,7 @@ func readFormat6(b data.Bytes, _ int) font.Mapping {
 }
 
 // readFormat10 reads a list of glyphs with 32-bit characters.
-func readFormat10(b data.Bytes, _ int) font.Mapping {
+func readFormat10(b data.Bytes) font.Mapping {
 	length, count := int(b.U32(4)), int(b.U32(16))
 	if length > len(b) || length < 20 || (length-20)/2 < count {
 		return nil
@@ -170,7 +174,7 @@ func readFormat10(b data.Bytes, _ int) font.Mapping {
 type format2 struct{ b data.Bytes }
 
 // readFormat2 reads a map for characters with one or two bytes.
-func readFormat2(b data.Bytes, _ int) font.Mapping {
+func readFormat2(b data.Bytes) font.Mapping {
 	length := b.U16(2)
 	if length > len(b) || length < 6+512 {
 		return nil
@@ -241,18 +245,17 @@ type segment struct {
 type format4 struct {
 	b        data.Bytes
 	segments []segment
-	glyphs   int
 	unsorted bool
 	overlaps bool
 }
 
 // readFormat4 reads the usual map for characters with 16 bits.
-func readFormat4(b data.Bytes, glyphs int) font.Mapping {
+func readFormat4(b data.Bytes) font.Mapping {
 	count := b.U16(6) / 2
 	if len(b) < 16 || len(b) < 16+8*count {
 		return nil
 	}
-	m := &format4{b: b, segments: make([]segment, count), glyphs: glyphs}
+	m := &format4{b: b, segments: make([]segment, count)}
 	for i := range m.segments {
 		p := 16 + 2*count + 2*i
 		s := segment{first: b.U16(p), last: b.U16(14 + 2*i), delta: b.I16(p + 2*count)}
@@ -342,7 +345,7 @@ func (m *format4) Next(code uint32) (uint32, int) {
 		s := &m.segments[i]
 		c = max(c, s.first)
 		for ; c <= s.last; c++ {
-			if g := m.glyph(s, c); g != 0 && g < m.glyphs {
+			if g := m.glyph(s, c); g != 0 {
 				return uint32(c), g
 			}
 		}
@@ -381,7 +384,7 @@ func readGroups(b data.Bytes, count uint32, same bool) font.Mapping {
 }
 
 // readFormat8 reads a map with characters of 16 and 32 bits.
-func readFormat8(b data.Bytes, _ int) font.Mapping {
+func readFormat8(b data.Bytes) font.Mapping {
 	if length := b.U32(4); length < 8208 || uint64(length) > uint64(len(b)) {
 		return nil
 	}
@@ -389,10 +392,10 @@ func readFormat8(b data.Bytes, _ int) font.Mapping {
 }
 
 // readFormat12 reads the usual map for characters with 32 bits.
-func readFormat12(b data.Bytes, _ int) font.Mapping { return readLongMap(b, false) }
+func readFormat12(b data.Bytes) font.Mapping { return readLongMap(b, false) }
 
 // readFormat13 reads a map whose ranges have the same glyph for all characters.
-func readFormat13(b data.Bytes, _ int) font.Mapping { return readLongMap(b, true) }
+func readFormat13(b data.Bytes) font.Mapping { return readLongMap(b, true) }
 
 // readLongMap reads a map with the format 12 or 13.
 //

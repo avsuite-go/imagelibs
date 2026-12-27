@@ -433,30 +433,11 @@ func firstGlyphs(charset []uint16) map[int]int {
 	return glyphs
 }
 
-// encoding is a font.Mapping for characters with one byte.
+// encoding is the character map of a font that has its own encoding.
 type encoding struct {
+	font.ByteMap
 	id     font.Encoding
 	number int // the number of the encoding on the Adobe platform
-	glyphs [256]int
-}
-
-// Index implements the interface font.Mapping.
-func (e *encoding) Index(code uint32) int {
-	if code < 256 {
-		return e.glyphs[code]
-	}
-	return 0
-}
-
-// Next implements the interface font.Mapping.
-func (e *encoding) Next(code uint32) (uint32, int) {
-	for code < 255 {
-		code++
-		if g := e.glyphs[code]; g != 0 {
-			return code, g
-		}
-	}
-	return code, 0
 }
 
 // readEncoding reads the glyphs for the characters. The numbers 0 and 1 are for standard encodings. The result is nil if
@@ -477,8 +458,8 @@ func (t *table) readEncoding(start int) (*encoding, error) {
 			name = 312
 		}
 		if name != 0 {
-			e.glyphs[code] = glyphs[int(name)]
-			found = found || e.glyphs[code] != 0
+			e.ByteMap[code] = glyphs[int(name)]
+			found = found || e.ByteMap[code] != 0
 		}
 	}
 	if !found {
@@ -506,7 +487,7 @@ func (t *table) readOwnEncoding(start int) (*encoding, error) {
 		longest = max(longest, more+1)
 		for code := first; code <= first+more; code++ {
 			if glyph < len(t.charset) && code < 256 {
-				e.glyphs[code] = glyph
+				e.ByteMap[code] = glyph
 			}
 			glyph++
 		}
@@ -520,7 +501,7 @@ func (t *table) readOwnEncoding(start int) (*encoding, error) {
 				return nil, font.ErrFont
 			}
 			if g, ok := glyphs[b.U16(2+3*i)]; ok {
-				e.glyphs[b.U8(1+3*i)] = g
+				e.ByteMap[b.U8(1+3*i)] = g
 			}
 		}
 	}

@@ -96,6 +96,9 @@ func (f *Font) Load(g int, mode font.Mode, glyph *font.Glyph) error {
 			return f.loadEmpty(g, glyph)
 		}
 	}
+	if mode.OnlyBitmap {
+		return font.ErrGlyph
+	}
 	if !mode.Unscaled && f.interp.ppem == 0 {
 		return font.ErrSize
 	}

@@ -4,16 +4,22 @@ package freetype
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
+	"go/format"
 	"hash/fnv"
 	"io"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/avsuite-go/imagelibs/freetype/internal/sfnt"
 )
 
 // oracle is a process of the program reference/oracle.c, which uses the C library.
@@ -221,19 +227,21 @@ func sameText(t *testing.T, what, got, want string) bool {
 	return false
 }
 
-// testFonts returns the font files for the comparison. The variable IMAGELIBS_FONTS has their directories.
+// testFonts returns the font files for the comparison: the files in the directory testdata, the files that reference.sh
+// downloads, and the files in the directories of the variable IMAGELIBS_FONTS.
 func testFonts(t testing.TB) []string {
 	t.Helper()
-	dirs := os.Getenv("IMAGELIBS_FONTS")
-	if dirs == "" {
-		dirs = "/usr/share/fonts"
+	dirs := []string{"testdata"}
+	if dir := os.Getenv("IMAGELIBS_REFERENCE"); dir != "" {
+		dirs = append(dirs, filepath.Join(dir, "freetype", "fonts"))
 	}
+	dirs = append(dirs, filepath.SplitList(os.Getenv("IMAGELIBS_FONTS"))...)
 	var files []string
-	for _, dir := range filepath.SplitList(dirs) {
+	for _, dir := range dirs {
 		filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 			if err == nil && d.Type().IsRegular() {
 				switch strings.ToLower(filepath.Ext(path)) {
-				case ".ttf", ".otf", ".ttc", ".otc", ".pfb", ".pfa", ".t1", ".woff", ".dfont", ".cff":
+				case ".ttf", ".otf", ".ttc", ".otc", ".pfb", ".pfa", ".t1", ".woff", ".cff":
 					files = append(files, path)
 				}
 			}
@@ -269,30 +277,180 @@ var comparisons = []comparison{
 func TestAgainstReference(t *testing.T) {
 	startOracle(t)
 	for _, path := range testFonts(t) {
-		data, err := os.ReadFile(path)
+		file, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			t.Parallel()
-			o := startOracle(t)
-			for index, faces := 0, 1; index < faces; index++ {
-				want, ok := o.request("open", fmt.Sprint(index), data)
-				f, err := Open(data, index)
-				if (err == nil) != ok {
-					t.Fatalf("font %d: got error %v, want success: %v", index, err, ok)
-				}
-				if err != nil {
-					return
-				}
-				faces = f.Info().Faces
-				sameText(t, "font", describeFont(f), want)
-				for _, c := range comparisons {
-					compareGlyphs(t, o, f, c)
-				}
-			}
+			compareFile(t, file, nil)
 		})
 	}
+	if *update {
+		writeGolden(t)
+	}
+}
+
+// compareFile compares all fonts of a file with the C library.
+//
+// Parameters:
+//   - t: the test.
+//   - file: the contents of the file.
+//   - metrics: the contents of the metrics file for the font, or nil.
+func compareFile(t *testing.T, file, metrics []byte) {
+	t.Helper()
+	o := startOracle(t)
+	for index, faces := 0, 1; index < faces; index++ {
+		want, ok := o.request("open", fmt.Sprint(index), file)
+		f, err := Open(file, index)
+		if (err == nil) != ok {
+			t.Fatalf("font %d: got error %v, want success: %v", index, err, ok)
+		}
+		if err != nil {
+			return
+		}
+		faces = f.Info().Faces
+		if metrics != nil {
+			want, ok = o.request("attach", "", metrics)
+			if err := f.Attach(metrics); (err == nil) != ok {
+				t.Fatalf("metrics: got error %v, want success: %v", err, ok)
+			}
+		}
+		sameText(t, "font", describeFont(f), want)
+		for _, c := range comparisons {
+			compareGlyphs(t, o, f, c)
+		}
+	}
+}
+
+// fontsWith returns the test fonts whose names end with one of some suffixes. With the option -short, it returns only
+// two fonts.
+func fontsWith(t testing.TB, suffixes ...string) []string {
+	var list []string
+	for _, path := range testFonts(t) {
+		if slices.Contains(suffixes, strings.ToLower(filepath.Ext(path))) {
+			list = append(list, path)
+		}
+	}
+	if testing.Short() {
+		list = list[:min(2, len(list))]
+	}
+	return list
+}
+
+// TestMetricsFile compares Type 1 fonts that have a metrics file.
+func TestMetricsFile(t *testing.T) {
+	for _, path := range fontsWith(t, ".pfb") {
+		file, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		afm, err := os.ReadFile(strings.TrimSuffix(path, filepath.Ext(path)) + ".afm")
+		if err != nil {
+			continue
+		}
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			t.Parallel()
+			compareFile(t, file, afm)
+		})
+	}
+}
+
+// TestType1Text compares Type 1 fonts after a conversion to files without segments. The encrypted part is binary, or it
+// has hexadecimal digits.
+func TestType1Text(t *testing.T) {
+	for _, path := range fontsWith(t, ".pfb") {
+		file, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var plain, digits []byte
+		for b := file; len(b) > 6 && b[0] == 0x80 && b[1] < 3; {
+			size := int(binary.LittleEndian.Uint32(b[2:]))
+			plain = append(plain, b[6:6+size]...)
+			if b[1] == 1 {
+				digits = append(digits, b[6:6+size]...)
+			} else {
+				digits = hex.AppendEncode(digits, b[6:6+size])
+			}
+			b = b[6+size:]
+		}
+		for name, file := range map[string][]byte{"binary": plain, "digits": digits} {
+			t.Run(filepath.Base(path)+" "+name, func(t *testing.T) {
+				t.Parallel()
+				compareFile(t, file, nil)
+			})
+		}
+	}
+}
+
+// TestPureCFF compares fonts with the Compact Font Format that are not in an OpenType font.
+func TestPureCFF(t *testing.T) {
+	for _, path := range fontsWith(t, ".otf") {
+		file, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tables, err := sfnt.Open(file, 0)
+		if err != nil || tables.Table("CFF ") == nil {
+			continue
+		}
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			t.Parallel()
+			compareFile(t, tables.Table("CFF "), nil)
+		})
+	}
+}
+
+// apply sets the size and the transformation of a comparison. The result describes the size.
+//
+// Parameters:
+//   - f: the font.
+func (c *comparison) apply(f *Font) (string, error) {
+	m := c.transformation()
+	f.SetTransform(Matrix{XX: int64(m[0]), XY: int64(m[1]), YX: int64(m[2]), YY: int64(m[3])}, Vector{X: int64(m[4]), Y: int64(m[5])})
+	s, err := f.SetSize(int64(c.size[0]), int64(c.size[1]), c.size[2], c.size[3])
+	return fmt.Sprintf("%d %d %d %d %d %d %d %d\n", s.XPPEM, s.YPPEM, s.XScale, s.YScale, s.Ascender, s.Descender, s.Height,
+		s.MaxAdvance), err
+}
+
+// transformation returns the numbers of the matrix and the distance. If there is no matrix, it does not change a glyph.
+func (c *comparison) transformation() [6]int {
+	if c.matrix == [6]int{} {
+		return [6]int{One, 0, 0, One, 0, 0}
+	}
+	return c.matrix
+}
+
+// describeGlyphs describes glyphs of a font.
+//
+// Parameters:
+//   - f: the font.
+//   - step: the distance between two glyphs.
+func (c *comparison) describeGlyphs(f *Font, step int) string {
+	var b strings.Builder
+	for g := 0; g < f.Info().Glyphs; g += step {
+		b.WriteString(describeGlyph(f, g, c.options, false))
+	}
+	return b.String()
+}
+
+// describeKerning returns the kerning of some pairs of glyphs.
+//
+// Parameters:
+//   - f: the font.
+//   - step: the distance between two glyphs.
+func describeKerning(f *Font, step int) string {
+	var b strings.Builder
+	glyphs := f.Info().Glyphs
+	for left := 0; left < glyphs; left += step {
+		for right := 0; right < glyphs; right += step {
+			if k := f.Kerning(left, right); k != (Vector{}) {
+				fmt.Fprintln(&b, left, right, k.X, k.Y)
+			}
+		}
+	}
+	return b.String()
 }
 
 // compareGlyphs compares glyphs and kerning of a font with the C library.
@@ -304,48 +462,29 @@ func TestAgainstReference(t *testing.T) {
 //   - c: the options.
 func compareGlyphs(t *testing.T, o *oracle, f *Font, c comparison) {
 	t.Helper()
-	m := c.matrix
-	if m == [6]int{} {
-		m = [6]int{One, 0, 0, One, 0, 0}
-	}
-	o.request("matrix", strings.Trim(fmt.Sprint(m), "[]"), nil)
-	f.SetTransform(Matrix{XX: int64(m[0]), XY: int64(m[1]), YX: int64(m[2]), YY: int64(m[3])}, Vector{X: int64(m[4]), Y: int64(m[5])})
+	o.request("matrix", strings.Trim(fmt.Sprint(c.transformation()), "[]"), nil)
 	want, ok := o.request("size", strings.Trim(fmt.Sprint(c.size), "[]"), nil)
-	s, err := f.SetSize(int64(c.size[0]), int64(c.size[1]), c.size[2], c.size[3])
+	got, err := c.apply(f)
 	if (err == nil) != ok {
 		t.Errorf("%s: got error %v, want success: %v", c.name, err, ok)
 	}
 	if err != nil {
 		return
 	}
-	sameText(t, c.name+" size", fmt.Sprintf("%d %d %d %d %d %d %d %d\n", s.XPPEM, s.YPPEM, s.XScale, s.YScale, s.Ascender,
-		s.Descender, s.Height, s.MaxAdvance), want)
+	sameText(t, c.name+" size", got, want)
 
 	glyphs := f.Info().Glyphs
 	step := 1
 	if testing.Short() {
 		step = glyphs/100 + 1
 	}
-	flags := loadFlags(c.options)
-	want, _ = o.request("glyphs", fmt.Sprintf("%d 0 %d %d 0", flags, glyphs, step), nil)
-	var got strings.Builder
-	for g := 0; g < glyphs; g += step {
-		got.WriteString(describeGlyph(f, g, c.options, false))
+	want, _ = o.request("glyphs", fmt.Sprintf("%d 0 %d %d 0", loadFlags(c.options), glyphs, step), nil)
+	if got := c.describeGlyphs(f, step); !sameText(t, c.name, got, want) {
+		showDifference(t, o, f, c, step, got, want)
 	}
-	if !sameText(t, c.name, got.String(), want) {
-		showDifference(t, o, f, c, step, got.String(), want)
-	}
-	pairs := glyphs/70 + 1
-	want, _ = o.request("kerning", fmt.Sprintf("0 %d %d", glyphs, pairs), nil)
-	got.Reset()
-	for left := 0; left < glyphs; left += pairs {
-		for right := 0; right < glyphs; right += pairs {
-			if k := f.Kerning(left, right); k != (Vector{}) {
-				fmt.Fprintln(&got, left, right, k.X, k.Y)
-			}
-		}
-	}
-	sameText(t, c.name+" kerning", got.String(), want)
+	step = glyphs/70 + 1
+	want, _ = o.request("kerning", fmt.Sprintf("0 %d %d", glyphs, step), nil)
+	sameText(t, c.name+" kerning", describeKerning(f, step), want)
 }
 
 // showDifference logs all points of the first glyph that is different, and the number of such glyphs.
@@ -368,4 +507,34 @@ func showDifference(t *testing.T, o *oracle, f *Font, c comparison, step int, go
 	}
 	full, _ := o.request("glyphs", fmt.Sprintf("%d %d %d 1 1", loadFlags(c.options), first, first+1), nil)
 	t.Logf("%d of %d glyphs are different\n got %.3000s\nwant %.3000s", count, len(w)-1, describeGlyph(f, first, c.options, true), full)
+}
+
+// TestTables compares the generated files with the tables in the C library.
+func TestTables(t *testing.T) {
+	dir := os.Getenv("IMAGELIBS_REFERENCE")
+	if dir == "" {
+		t.Skip("the C library is not available: IMAGELIBS_REFERENCE is empty")
+	}
+	for table, path := range map[string]string{"psnames": "internal/psnames/tables.go",
+		"glyphlist": "internal/psnames/glyphlist.txt", "autofit": "internal/autofit/tables.go"} {
+		want, err := exec.Command(filepath.Join(dir, "freetype", "bin", "tables"), table).Output()
+		if err == nil && filepath.Ext(path) == ".go" {
+			want, err = format.Source(want)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if *update {
+			if err := os.WriteFile(path, want, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s is different. Run the test with the option -update", path)
+		}
+	}
 }

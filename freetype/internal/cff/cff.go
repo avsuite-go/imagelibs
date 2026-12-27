@@ -142,7 +142,10 @@ func (f *Font) setInfo(index int) {
 		i.Family = withoutSubset(string(f.names.item(index)))
 	}
 	if i.Family != "" {
-		i.Family, i.Style = splitStyle(i.Family, f.text(d.fullName))
+		i.Style, _ = font.StyleName(i.Family, f.text(d.fullName))
+		if name, ok := strings.CutSuffix(i.Family, i.Style); ok && i.Style != "" {
+			i.Family = strings.TrimRight(name, "- _+")
+		}
 	} else {
 		i.Family = f.text(d.cidName)
 	}
@@ -161,36 +164,6 @@ func withoutSubset(name string) string {
 		name = name[length+1:]
 	}
 	return name
-}
-
-// splitStyle finds the style in the full name of a font, and removes it from the name of the family.
-//
-// Parameters:
-//   - family: the name of the family.
-//   - full: the full name, which starts with the family.
-func splitStyle(family, full string) (newFamily, style string) {
-	separator := func(c byte) bool { return c == ' ' || c == '-' }
-	i, j := 0, 0
-	for i < len(full) {
-		switch {
-		case j < len(family) && full[i] == family[j]:
-			i++
-			j++
-		case separator(full[i]):
-			i++
-		case j < len(family) && separator(family[j]):
-			j++
-		case j == len(family):
-			style = full[i:]
-			if name, ok := strings.CutSuffix(family, style); ok {
-				family = strings.TrimRight(name, "- _+")
-			}
-			return family, style
-		default:
-			return family, ""
-		}
-	}
-	return family, ""
 }
 
 // addCharmaps adds the character maps that use the names of the glyphs and the encoding of the font.
@@ -266,12 +239,11 @@ func (f *Font) Load(g int, mode font.Mode, glyph *font.Glyph) error {
 	if f.strike >= 0 && !mode.NoBitmap && !mode.Unscaled && f.loadPicture(g, mode, glyph) {
 		return nil
 	}
-
-	size := postscript.Size{XScale: fixed.One, YScale: fixed.One, UnitsPerEM: f.info.UnitsPerEM,
-		Scaled: !mode.Unscaled, Hinted: !mode.NoHinting && !mode.Unscaled}
-	if size.Scaled {
-		size.XScale, size.YScale = f.size.XScale, f.size.YScale
+	if mode.OnlyBitmap {
+		return font.ErrGlyph
 	}
+
+	size := postscript.NewSize(&f.size, f.info.UnitsPerEM, mode)
 	p := &f.top
 	forceScale := false
 	if len(f.parts) > 0 {
@@ -316,22 +288,7 @@ func (f *Font) finish(g int, p *part, size postscript.Size, result postscript.Gl
 			m.VertAdvance = ascender - descender
 		}
 	}
-	m.LinearAdvance, m.LinearVertAdvance = m.Advance, m.VertAdvance
-
-	if p.matrix != fixed.Identity {
-		out.Transform(&p.matrix)
-		m.Advance, m.VertAdvance = fixed.Mul(m.Advance, p.matrix.XX), fixed.Mul(m.VertAdvance, p.matrix.YY)
-	}
-	out.Translate(p.offset)
-	m.Advance += p.offset.X
-	m.VertAdvance += p.offset.Y
-	if scaled {
-		if !result.Hinted {
-			out.Scale(size.XScale, size.YScale)
-		}
-		m.Advance, m.VertAdvance = fixed.Mul(m.Advance, size.XScale), fixed.Mul(m.VertAdvance, size.YScale)
-	}
-	m.SetBox(out.ControlBox())
+	result.Place(out, m, &p.matrix, p.offset, size, scaled)
 	if vertical {
 		m.VertBearingX = m.BearingX - m.Advance/2
 		m.VertBearingY = fixed.Mul(m.VertBearingY, size.YScale)

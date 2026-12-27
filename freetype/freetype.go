@@ -19,6 +19,7 @@ import (
 	"github.com/avsuite-go/imagelibs/freetype/internal/outline"
 	"github.com/avsuite-go/imagelibs/freetype/internal/sfnt"
 	"github.com/avsuite-go/imagelibs/freetype/internal/truetype"
+	"github.com/avsuite-go/imagelibs/freetype/internal/type1"
 )
 
 // These errors tell why a font or a glyph is not usable.
@@ -95,6 +96,9 @@ func openDriver(file []byte, index int) (font.Driver, error) {
 	tables, err := sfnt.Open(file, index)
 	switch {
 	case err == ErrFormat:
+		if t, err := type1.Open(file, index); err != ErrFormat {
+			return orNil(t, err)
+		}
 		return orNil(cff.Open(file, index))
 	case err != nil:
 		return nil, err
@@ -110,6 +114,18 @@ func orNil[D font.Driver](d D, err error) (font.Driver, error) {
 		return nil, err
 	}
 	return d, nil
+}
+
+// Attach reads the metrics of a Type 1 font from a second file. This file has the format AFM or PFM, and has the kerning
+// of the font. Select the size again after Attach.
+//
+// Parameters:
+//   - file: the contents of the metrics file.
+func (f *Font) Attach(file []byte) error {
+	if a, ok := f.driver.(font.Attacher); ok {
+		return a.Attach(file)
+	}
+	return ErrFormat
 }
 
 // Info returns the properties of the font. Do not change them.
@@ -285,7 +301,7 @@ func (f *Font) Load(glyph int, o LoadOptions) (*Glyph, error) {
 //   - g: receives the glyph.
 func (f *Font) load(glyph int, o LoadOptions, mode font.Mode, g *font.Glyph) error {
 	if f.autoHints(o) {
-		if !mode.NoBitmap && f.driver.Load(glyph, mode, g) == nil && g.Bitmap != nil {
+		if mode.OnlyBitmap = true; !mode.NoBitmap && f.driver.Load(glyph, mode, g) == nil {
 			return nil
 		}
 		if f.hinter == nil {

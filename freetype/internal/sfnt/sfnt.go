@@ -273,7 +273,7 @@ func (f *Font) readTables() error {
 		f.Bold, f.Italic = macStyle&1 != 0, macStyle&2 != 0
 	}
 	f.setLineMetrics()
-	f.Charmaps = readCharmaps(f.Table("cmap"), f.Glyphs)
+	f.Charmaps = readCharmaps(f.Table("cmap"), &f.Info)
 	f.addNameCharmap()
 	return nil
 }
@@ -360,7 +360,7 @@ func (f *Font) addNameCharmap() {
 		return
 	}
 	if m := psnames.NewCharmap(f.Glyphs, f.GlyphName); m != nil {
-		f.Charmaps = append(f.Charmaps, &font.Charmap{Mapping: m, Platform: 3, ID: 1, Encoding: font.EncodingUnicode})
+		f.Charmaps = append(f.Charmaps, &font.Charmap{Mapping: checked{m, &f.Info}, Platform: 3, ID: 1, Encoding: font.EncodingUnicode})
 	}
 }
 
