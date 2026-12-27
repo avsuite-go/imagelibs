@@ -141,6 +141,21 @@ func dequantizeVector(dst []float32, src []int32, step float32) int {
 	return i
 }
 
+// toFloatVector does dst = src, for full vectors.
+//
+// Parameters:
+//   - dst: the result.
+//   - src: the values.
+func toFloatVector(dst []float32, src []int32) int {
+	n := simd.BroadcastInt32s(0).Len()
+	src = src[:len(dst)]
+	i := 0
+	for ; i+n <= len(dst); i += n {
+		simd.LoadInt32s(src[i:]).ConvertToFloat32().Store(dst[i:])
+	}
+	return i
+}
+
 // addClampVector does dst = src+shift, limited to a range, for full vectors.
 //
 // Parameters:

@@ -119,6 +119,33 @@ func (e *packetEncoder) encode(id packetID) error {
 	return nil
 }
 
+// reserve makes the buffer large enough for a packet.
+//
+// Parameters:
+//   - id: the packet.
+func (e *packetEncoder) reserve(id packetID) {
+	// These numbers are more than the largest size of the markers, of the parts of the tag
+	// trees for a block, and of the length of a segment.
+	const markers, tree, segment = 32, 24, 5
+	size := markers
+	res := &e.tile.comps[id.comp].res[id.res]
+	for i := range res.bands {
+		if res.bands[i].empty() {
+			continue
+		}
+		blocks := res.bands[i].precincts[id.precinct].blocks
+		for j := range blocks {
+			l := &blocks[j].layers[id.layer]
+			size += tree + segment*l.passes + l.length
+		}
+	}
+	if len(e.buf)-e.pos < size {
+		buf := make([]byte, max(e.pos+size, 2*len(e.buf)))
+		copy(buf, e.buf[:e.pos])
+		e.buf = buf
+	}
+}
+
 // put writes bytes. The result is false if the buffer is full.
 //
 // Parameters:

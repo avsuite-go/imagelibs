@@ -106,6 +106,18 @@ func dequantize(dst []float32, src []int32, step float32) {
 	}
 }
 
+// toFloat does dst = src.
+//
+// Parameters:
+//   - dst: the result.
+//   - src: the values.
+func toFloat(dst []float32, src []int32) {
+	src = src[:len(dst)]
+	for i := toFloatVector(dst, src); i < len(dst); i++ {
+		dst[i] = float32(src[i])
+	}
+}
+
 // addClamp does dst = src+shift, limited to a range.
 //
 // Parameters:

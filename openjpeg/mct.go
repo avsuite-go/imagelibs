@@ -44,12 +44,12 @@ func transformRows[T sample](workers int, p []plane[T], f func(c0, c1, c2 []T)) 
 	})
 }
 
-// decode multiplies the samples of all the components with the matrix.
+// apply multiplies the samples of all the components with the matrix.
 //
 // Parameters:
 //   - workers: largest number of goroutines.
 //   - p: the planes. They have the same size.
-func (t *customTransform) decode(workers int, p []plane[float32]) {
+func (t *customTransform) apply(workers int, p []plane[float32]) {
 	parallel(workers, p[0].height(), 8, func(rows iter.Seq[int]) {
 		in := make([]float32, len(p))
 		for y := range rows {
@@ -64,36 +64,6 @@ func (t *customTransform) decode(workers int, p []plane[float32]) {
 					}
 					if sum != sum {
 						sum = -math.MaxFloat32 // NaN. The result is then the smallest sample.
-					}
-					p[i].row(y)[x] = sum
-				}
-			}
-		}
-	})
-}
-
-// encode multiplies the samples of all the components with the matrix, in fixed-point
-// arithmetic with 13 fractional bits.
-//
-// Parameters:
-//   - workers: largest number of goroutines.
-//   - p: the planes. They have the same size.
-func (t *customTransform) encode(workers int, p []plane[int32]) {
-	matrix := make([]int32, len(t.matrix))
-	for i, v := range t.matrix {
-		matrix[i] = int32(v * (1 << 13))
-	}
-	parallel(workers, p[0].height(), 8, func(rows iter.Seq[int]) {
-		in := make([]int64, len(p))
-		for y := range rows {
-			for x := range p[0].width() {
-				for i := range p {
-					in[i] = int64(p[i].row(y)[x])
-				}
-				for i := range p {
-					var sum int32
-					for j, v := range matrix[i*len(p):][:len(p)] {
-						sum += int32((int64(v)*in[j] + 1<<12) >> 13)
 					}
 					p[i].row(y)[x] = sum
 				}

@@ -12,7 +12,10 @@
 
 package openjpeg
 
-import "iter"
+import (
+	"iter"
+	"strings"
+)
 
 // Progression is the order of the packets in the code stream. The letters are layer,
 // resolution, component and position. The last letter changes first.
@@ -99,21 +102,22 @@ func newPacketGrid(f *frameHeader, params *tileParams, n int) *packetGrid {
 		g.maxRes = max(g.maxRes, cp.numRes)
 		g.comps = append(g.comps, c)
 	}
-	g.reset()
 	return g
 }
 
-// reset marks all packets as not used.
-func (g *packetGrid) reset() {
-	n := g.maxPrecincts * len(g.comps) * g.maxRes
-	if len(g.done) != n {
-		g.done = make([]uint16, n)
-	}
-	clear(g.done)
-}
-
 // numPackets gives the largest possible number of packets.
-func (g *packetGrid) numPackets() int { return len(g.done) * g.layers }
+func (g *packetGrid) numPackets() int { return g.maxPrecincts * len(g.comps) * g.maxRes * g.layers }
+
+// count gives the exact number of packets.
+func (g *packetGrid) count() int {
+	n := 0
+	for i := range g.comps {
+		for _, p := range g.comps[i].res {
+			n += p.w * p.h * g.layers
+		}
+	}
+	return n
+}
 
 // precinctSize gives the smallest size of the precincts of all resolutions on the
 // reference grid. Sizes of 2^32 and more are ignored: the result is 0 if there is no
@@ -172,6 +176,9 @@ func (g *packetGrid) packets(r packetRange) iter.Seq[packetID] {
 	return func(yield func(packetID) bool) {
 		if r.comp0 >= len(g.comps) || r.comp1 > len(g.comps) {
 			return
+		}
+		if g.done == nil {
+			g.done = make([]uint16, g.maxPrecincts*len(g.comps)*g.maxRes)
 		}
 		// visit gives one packet. The result is false if the iteration must stop.
 		visit := func(id packetID) bool {
@@ -335,4 +342,61 @@ func smallest(a, b int) int {
 		return max(a, b)
 	}
 	return min(a, b)
+}
+
+// divide makes the ranges for the tile-parts. Each letter of the order until the given one
+// has a separate range for each of its values.
+//
+// Parameters:
+//   - r: all packets.
+//   - letter: the last letter to divide, or 0 to make only one range.
+func (g *packetGrid) divide(r packetRange, letter byte) []packetRange {
+	letters := r.order.String()
+	end := strings.IndexByte(letters, letter)
+	out := []packetRange{r}
+	for i := 0; i <= end; i++ {
+		var divided []packetRange
+		for _, from := range out {
+			divided = append(divided, g.split(from, letters[i])...)
+		}
+		out = divided
+	}
+	return out
+}
+
+// split makes a range for each value of one letter.
+//
+// Parameters:
+//   - r: the range to divide.
+//   - letter: L, R, C or P.
+func (g *packetGrid) split(r packetRange, letter byte) []packetRange {
+	var out []packetRange
+	each := func(first, end int, set func(p *packetRange, v int)) {
+		for v := first; v < end; v++ {
+			part := r
+			set(&part, v)
+			out = append(out, part)
+		}
+	}
+	switch letter {
+	case 'L':
+		each(r.layer0, r.layer1, func(p *packetRange, v int) { p.layer0, p.layer1 = v, v+1 })
+	case 'R':
+		each(r.res0, r.res1, func(p *packetRange, v int) { p.res0, p.res1 = v, v+1 })
+	case 'C':
+		each(r.comp0, r.comp1, func(p *packetRange, v int) { p.comp0, p.comp1 = v, v+1 })
+	case 'P':
+		r.limited = true
+		if !r.order.byPosition() {
+			each(0, g.maxPrecincts, func(p *packetRange, v int) { p.precinct0, p.precinct1 = v, v+1 })
+			break
+		}
+		for y := g.y0; y < g.y1; y += g.dy - y%g.dy {
+			for x := g.x0; x < g.x1; x += g.dx - x%g.dx {
+				r.area = rect{x, y, x + g.dx - x%g.dx, y + g.dy - y%g.dy}.intersect(g.rect)
+				out = append(out, r)
+			}
+		}
+	}
+	return out
 }

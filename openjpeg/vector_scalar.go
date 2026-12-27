@@ -15,6 +15,7 @@ func addScaledVector([]float32, []float32, []float32, float32) int     { return 
 func multiplyVector([]float32, float32) int                            { return 0 }
 func halveVector([]int32, []int32) int                                 { return 0 }
 func dequantizeVector([]float32, []int32, float32) int                 { return 0 }
+func toFloatVector([]float32, []int32) int                             { return 0 }
 func addClampVector([]int32, []int32, int32, int32, int32) int         { return 0 }
 func rctForwardVector([]int32, []int32, []int32) int                   { return 0 }
 func rctInverseVector([]int32, []int32, []int32) int                   { return 0 }

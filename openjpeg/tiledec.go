@@ -436,7 +436,7 @@ func (t *tileDecoder) inverseTransform() error {
 		transformRows(t.workers, ints, rctInverse)
 	case len(floats) == n && sameSize(floats):
 		if t.params.transform == transformCustom {
-			t.custom.decode(t.workers, floats)
+			t.custom.apply(t.workers, floats)
 		} else {
 			transformRows(t.workers, floats, ictInverse)
 		}

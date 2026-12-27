@@ -291,6 +291,9 @@ func (t transform2D[T]) inverse2D() {
 
 // forward2D separates a plane into 4 bands. The low band is at the top left.
 func (t transform2D[T]) forward2D() {
+	if t.empty() {
+		return
+	}
 	w, h := t.width(), t.height()
 	oddX, oddY := t.x0&1 != 0, t.y0&1 != 0
 	t.columns(func(x, width int, buf []T) {

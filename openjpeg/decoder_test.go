@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"image"
 	"math/rand/v2"
-	"strings"
 	"testing"
 )
 
@@ -49,90 +48,6 @@ func TestDecodeAgainstC(t *testing.T) {
 	}
 }
 
-// randomSettings makes settings for the C encoder.
-//
-// Parameters:
-//   - r: the random numbers.
-//   - img: the picture.
-func randomSettings(r *rand.Rand, img *Image) string {
-	var s strings.Builder
-	set := func(format string, args ...any) { fmt.Fprintf(&s, format+" ", args...) }
-	w, h := img.Bounds.Dx(), img.Bounds.Dy()
-	if r.IntN(3) == 0 {
-		tw, th := w/(1+r.IntN(4))+1+r.IntN(9), h/(1+r.IntN(4))+1+r.IntN(9)
-		set("tilew=%d tileh=%d", tw, th)
-		// The first tile must contain the origin of the picture.
-		x, y := img.Bounds.Min.X, img.Bounds.Min.Y
-		set("tilex=%d tiley=%d", x-r.IntN(min(x+1, tw)), y-r.IntN(min(y+1, th)))
-		w, h = tw, th
-	}
-	resolutions := 1 + r.IntN(1+min(floorLog2(w), floorLog2(h), 6))
-	set("resolutions=%d", resolutions)
-	bw := 2 + r.IntN(6)
-	set("blockw=%d blockh=%d", 1<<bw, 1<<(2+r.IntN(min(10-bw, 6))))
-	if r.IntN(2) == 0 {
-		set("mode=%d", r.IntN(64))
-	}
-	set("order=%d", r.IntN(5))
-	style := 0
-	if r.IntN(3) == 0 {
-		style |= stylePrecincts
-		var pw, ph []string
-		for range 1 + r.IntN(resolutions) {
-			pw, ph = append(pw, fmt.Sprint(1<<(4+r.IntN(5)))), append(ph, fmt.Sprint(1<<(4+r.IntN(5))))
-		}
-		set("precw=%s prech=%s", strings.Join(pw, ","), strings.Join(ph, ","))
-	}
-	if r.IntN(4) == 0 {
-		style |= styleSOP
-	}
-	if r.IntN(4) == 0 {
-		style |= styleEPH
-	}
-	set("style=%d", style)
-	if r.IntN(2) == 0 {
-		set("irreversible=1")
-	}
-	if n := len(img.Components); n >= 3 && r.IntN(2) == 0 {
-		set("mct=1")
-	}
-	layers := 1
-	switch r.IntN(4) {
-	case 0:
-		layers = 3
-		set("rates=%d,%d,%d", 20+r.IntN(80), 5+r.IntN(10), r.IntN(4))
-	case 1:
-		layers = 2
-		set("quality=%d,%d", 20+r.IntN(10), 30+r.IntN(20))
-	case 2:
-		set("rates=%d", 1+r.IntN(30))
-	}
-	if r.IntN(6) == 0 && resolutions > 1 && !strings.Contains(s.String(), "tilew") {
-		// The first progression has some of the resolutions, the second has the others.
-		n, half := len(img.Components), resolutions/2
-		set("changes=1:0:0:%d:%d:%d:%d,1:%d:0:%d:%d:%d:%d", layers, half, n, r.IntN(5), half, layers, resolutions, n, r.IntN(5))
-	}
-	if r.IntN(10) == 0 {
-		set("roicomponent=0 roishift=%d", r.IntN(12))
-	}
-	if r.IntN(4) == 0 {
-		set("file=1")
-	}
-	if r.IntN(4) == 0 {
-		set("parts=%c", "RLCP"[r.IntN(4)])
-	}
-	if r.IntN(4) == 0 {
-		set("plt=1")
-	}
-	if r.IntN(4) == 0 {
-		set("tlm=1")
-	}
-	if r.IntN(6) == 0 {
-		set("guard=%d", 1+r.IntN(6))
-	}
-	return s.String()
-}
-
 // randomPicture makes a picture with random components.
 //
 // Parameters:
@@ -172,7 +87,14 @@ func TestDecodeSweep(t *testing.T) {
 	for seed := range count {
 		r := rand.New(rand.NewPCG(uint64(seed), 1))
 		img := randomPicture(r)
-		settings := randomSettings(r, img)
+		o := randomOptions(r, img)
+		if _, err := Encode(img, o); err != nil {
+			continue // The C encoder makes an incorrect stream for some of these options.
+		}
+		settings := o.settings(img)
+		if r.IntN(10) == 0 {
+			settings += fmt.Sprintf(" roicomponent=0 roishift=%d", r.IntN(12))
+		}
 		data, ok := c.encode(img, settings)
 		if !ok {
 			continue
