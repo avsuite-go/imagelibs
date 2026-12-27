@@ -4,6 +4,7 @@ Each directory with a library is a separate Go module, and has the licence of th
 
 | Module | Origin | Licence | Text |
 | --- | --- | --- | --- |
+| `jxl` | libjxl, gojxl and Brotli | BSD (3 clauses) and MIT | [jxl/LICENSE](jxl/LICENSE) |
 | `lcms` | Little CMS, golittlecms and Arm Optimized Routines | MIT | [lcms/LICENSE](lcms/LICENSE) |
 | `tools` | Written for this repository | MIT | [tools/LICENSE](tools/LICENSE) |
 
