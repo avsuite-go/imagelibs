@@ -39,7 +39,9 @@ build() {
 }
 
 build imath "$IMATH_CHECKSUM" "$IMATH_URL"
-build openexr "$CHECKSUM" "$URL" -DOPENEXR_BUILD_TOOLS=OFF -DOPENEXR_BUILD_EXAMPLES=OFF -DOPENEXR_INSTALL_TOOLS=OFF
+# The copies of the other libraries in OpenEXR make sure that the result does not depend on the installed packages.
+build openexr "$CHECKSUM" "$URL" -DOPENEXR_BUILD_TOOLS=OFF -DOPENEXR_BUILD_EXAMPLES=OFF -DOPENEXR_INSTALL_TOOLS=OFF \
+    -DOPENEXR_FORCE_INTERNAL_DEFLATE=ON -DOPENEXR_FORCE_INTERNAL_OPENJPH=ON -DOPENEXR_FORCE_INTERNAL_ZSTD=ON
 
 mkdir -p "$output/bin"
 # A linker group is necessary because the libraries use each other.
