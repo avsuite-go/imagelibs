@@ -43,6 +43,9 @@ type EncodeOptions struct {
 	WideQuantTables bool
 	// QuantTables replaces the tables that the quality selects, if they are not nil.
 	QuantTables [numTables]*QuantTable
+	// TableNumbers holds the number of the quantization table of each component. The default is 0 for the luminance and
+	// 1 for the colors.
+	TableNumbers []int
 	// Sampling holds the horizontal and vertical sampling factors of the components. The default for YCbCr and YCCK is
 	// 2x2 for the luminance and 1x1 for the colors.
 	Sampling [][2]int
@@ -235,6 +238,15 @@ func (e *Encoder) setupComponents() error {
 	for i, s := range o.Sampling {
 		e.comps[i].H, e.comps[i].V = s[0], s[1]
 	}
+	if len(o.TableNumbers) > n {
+		return UsageError("too many table numbers")
+	}
+	for i, t := range o.TableNumbers {
+		if t < 0 || t >= numTables {
+			return usageErrorf("incorrect quantization table number %d", t)
+		}
+		e.comps[i].QuantTable = t
+	}
 	if o.Lossless != nil {
 		for i := range e.comps {
 			e.comps[i].H, e.comps[i].V = 1, 1
@@ -269,6 +281,11 @@ func (e *Encoder) setupQuantTables() error {
 			if q == 0 {
 				return UsageError("a quantization table contains a zero")
 			}
+		}
+	}
+	for _, c := range e.comps {
+		if e.quant[c.QuantTable] == nil {
+			return usageErrorf("the quantization table %d is missing", c.QuantTable)
 		}
 	}
 	return nil

@@ -34,6 +34,12 @@ func referenceArgs(o EncodeOptions) string {
 		}
 		args = strings.ReplaceAll(args, ",", "")
 	}
+	if len(o.TableNumbers) > 0 {
+		args += " tables="
+		for _, n := range o.TableNumbers {
+			args += fmt.Sprint(n)
+		}
+	}
 	if l := o.Lossless; l != nil {
 		args += fmt.Sprintf(" predictor=%d point=%d", l.Predictor, l.PointTransform)
 	}
@@ -120,6 +126,11 @@ func encodeCases() []EncodeOptions {
 				cases = append(cases, o)
 			}
 		}
+	}
+	for _, numbers := range [][]int{{0, 0, 0}, {1, 0, 1}, {1}} {
+		o := base(ColorRGB, 40, 30)
+		o.TableNumbers = numbers
+		cases = append(cases, o)
 	}
 	for i := 1; i < 20; i++ {
 		o := base(ColorRGB, i, 20-i)
