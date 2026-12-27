@@ -166,9 +166,14 @@ func (e *Encoder) setColor() error {
 		if kind := string(icc[16:20]); im.Grey && kind != "GRAY" || !im.Grey && kind != "RGB " {
 			return optionError("an ICC profile for %q does not agree with %d channels", kind, e.options.Format.Channels)
 		}
-		// Many profiles have a short equivalent in the file format, as in libjxl.
-		if encoding = jxl.EncodingFromICC(icc); encoding == nil {
+		// Many profiles have a short equivalent in the file format. The file has this only if a decoder can make the same profile
+		// from it, or if the calculations for a file with loss cannot use the profile.
+		encoding = jxl.EncodingFromICC(icc)
+		if encoding == nil || !bytes.Equal(jxl.SynthesizeICC(encoding), icc) {
 			im.ICC = icc
+			if encoding != nil && e.options.Distance > 0 && im.CheckColor() != nil {
+				im.ICC = nil
+			}
 		}
 	} else if space.Primaries != 0 || space.Transfer != 0 {
 		primaries, transfer := space.Primaries, space.Transfer
@@ -185,7 +190,7 @@ func (e *Encoder) setColor() error {
 			encoding.ColourSpace = jxl.CSGrey
 		}
 	}
-	if encoding != nil && !encoding.IsSRGB() {
+	if encoding != nil && im.ICC == nil && !encoding.IsSRGB() {
 		im.Colour = encoding
 	}
 	if e.options.Distance > 0 {

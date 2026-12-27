@@ -310,3 +310,35 @@ func TestLinear(t *testing.T) {
 		}
 	}
 }
+
+// TestProfileIsKept makes sure that a file has the same bytes of the profile, also if the format has a short equivalent.
+func TestProfileIsKept(t *testing.T) {
+	const gamma, sRGB = 4, 13
+	for _, transfer := range []uint8{gamma, sRGB} {
+		for _, distance := range []float32{0, 1} {
+			options := EncodeOptions{Width: 8, Height: 8, Format: PixelFormat{Channels: 3}, Color: ColorSpace{Primaries: 1, Transfer: transfer}}
+			// encode returns the profile in a file with the options.
+			encode := func() []byte {
+				var file bytes.Buffer
+				if err := Encode(&file, Image{Pixels: make([]byte, 8*8*3), Stride: 8 * 3}, options); err != nil {
+					t.Fatal(err)
+				}
+				decoder, err := NewDecoder(file.Bytes(), DecodeOptions{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return decoder.Profile()
+			}
+			usual := encode()
+			changed := bytes.Clone(usual)
+			changed[bytes.Index(changed, []byte("para"))+14] += 9 // The gamma has a small difference.
+			for _, profile := range [][]byte{usual, changed} {
+				options.Color, options.Distance = ColorSpace{ICC: profile}, distance
+				if got := encode(); !bytes.Equal(got, profile) {
+					t.Errorf("transfer %d, distance %v: the file has a different profile", transfer, distance)
+				}
+			}
+			options.Distance = 0
+		}
+	}
+}

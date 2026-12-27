@@ -3,6 +3,7 @@ package jxl
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -309,15 +310,16 @@ func TestProfileReference(t *testing.T) {
 	space := func(primaries, transfer uint8) ColorSpace {
 		return ColorSpace{Primaries: primaries, Transfer: transfer}
 	}
-	// The encoder stores these profiles as numbers.
-	custom := func(gamma, white, red, green, blue float64) ColorSpace {
-		return ColorSpace{ICC: jxl.SynthesizeICC(&jxl.ColourEncoding{
+	// The library makes these color spaces only from a profile. The test puts them directly into the file.
+	custom := func(gamma, white, red, green, blue float64) *jxl.ColourEncoding {
+		return &jxl.ColourEncoding{
 			ColourSpace: jxl.CSRGB, WhitePoint: jxl.WPCustom, White: [2]float64{white, 0.36}, Primaries: jxl.PrimCustom,
 			Red: [2]float64{red, 0.3}, Green: [2]float64{green, 0.65}, Blue: [2]float64{blue, 0.07},
 			TransferFunction: jxl.TFGamma, Gamma: gamma, RenderingIntent: 2,
-		})}
+		}
 	}
-	spaces := []ColorSpace{{}, custom(0.5, 0.35, 0.66, 0.27, 0.15), custom(0.4, 0.31, 0.7, 0.2, 0.14)}
+	customs := map[uint8]*jxl.ColourEncoding{250: custom(0.5, 0.35, 0.66, 0.27, 0.15), 251: custom(0.4, 0.31, 0.7, 0.2, 0.14)}
+	spaces := []ColorSpace{{}, space(250, 0), space(251, 0)}
 	for _, primaries := range []uint8{1, 9, 11, 12} {
 		for _, transfer := range []uint8{1, 4, 5, 8, 13, 16, 17, 18} {
 			spaces = append(spaces, space(primaries, transfer))
@@ -325,16 +327,25 @@ func TestProfileReference(t *testing.T) {
 	}
 	for _, color := range spaces {
 		for channels := 1; channels <= 3; channels += 2 {
-			if channels == 1 && color.ICC != nil {
+			special := customs[color.Primaries]
+			if channels == 1 && special != nil {
 				continue
 			}
 			name := fmt.Sprintf("primaries %d, transfer %d, %d channels", color.Primaries, color.Transfer, channels)
 			var file bytes.Buffer
 			pixels := make([]byte, 8*8*channels)
-			err := Encode(&file, Image{Pixels: pixels, Stride: 8 * channels}, EncodeOptions{
-				Width: 8, Height: 8, Format: PixelFormat{Channels: channels}, Color: color,
-			})
+			options := EncodeOptions{Width: 8, Height: 8, Format: PixelFormat{Channels: channels}, Color: color}
+			if special != nil {
+				options.Color = ColorSpace{}
+			}
+			encoder, err := NewEncoder(&file, options)
 			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if special != nil {
+				encoder.template.Colour = special
+			}
+			if err := errors.Join(encoder.WriteFrame(Image{Pixels: pixels, Stride: 8 * channels}), encoder.Close()); err != nil {
 				t.Fatalf("%s: %v", name, err)
 			}
 			decoder, err := NewDecoder(file.Bytes(), DecodeOptions{})
