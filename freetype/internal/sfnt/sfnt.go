@@ -390,3 +390,14 @@ func (f *Font) VerticalExtent() (ascender, descender int64) {
 
 // VerticalAdvances tells if the font has an advance for vertical text.
 func (f *Font) VerticalAdvances() bool { return f.vhea != nil && f.vhea.count > 0 }
+
+// Rest returns the data from the start of a table to the end of the file, or nil if the font does not have the table.
+func (f *Font) Rest(tag string) data.Bytes {
+	if t := f.find(tag); t != nil {
+		return f.file[t.offset:]
+	}
+	return nil
+}
+
+// HorizontalAdvances tells if the font has an advance for each glyph.
+func (f *Font) HorizontalAdvances() bool { return f.hhea.count > 0 }

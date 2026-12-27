@@ -13,6 +13,7 @@ import (
 	"errors"
 
 	"github.com/avsuite-go/imagelibs/freetype/internal/autofit"
+	"github.com/avsuite-go/imagelibs/freetype/internal/cff"
 	"github.com/avsuite-go/imagelibs/freetype/internal/fixed"
 	"github.com/avsuite-go/imagelibs/freetype/internal/font"
 	"github.com/avsuite-go/imagelibs/freetype/internal/outline"
@@ -92,10 +93,23 @@ func Open(file []byte, index int) (*Font, error) {
 // openDriver finds the format of a font and makes its driver.
 func openDriver(file []byte, index int) (font.Driver, error) {
 	tables, err := sfnt.Open(file, index)
+	switch {
+	case err == ErrFormat:
+		return orNil(cff.Open(file, index))
+	case err != nil:
+		return nil, err
+	case tables.FormatTag == sfnt.TagOTTO:
+		return orNil(cff.New(tables))
+	}
+	return orNil(truetype.New(tables))
+}
+
+// orNil converts a driver to the interface. The result is nil if there is an error.
+func orNil[D font.Driver](d D, err error) (font.Driver, error) {
 	if err != nil {
 		return nil, err
 	}
-	return truetype.New(tables)
+	return d, nil
 }
 
 // Info returns the properties of the font. Do not change them.
