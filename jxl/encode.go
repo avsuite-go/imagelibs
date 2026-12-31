@@ -169,11 +169,15 @@ func (e *Encoder) setColor() error {
 		// Many profiles have a short equivalent in the file format. The file has this only if a decoder can make the same profile
 		// from it, or if the calculations for a file with loss cannot use the profile.
 		encoding = jxl.EncodingFromICC(icc)
-		if encoding == nil || !bytes.Equal(jxl.SynthesizeICC(encoding), icc) {
+		if encoding == nil || !space.Short && !bytes.Equal(jxl.SynthesizeICC(encoding), icc) {
 			im.ICC = icc
 			if encoding != nil && e.options.Distance > 0 && im.CheckColor() != nil {
 				im.ICC = nil
 			}
+		}
+	} else if space.Encoding != nil {
+		if encoding = space.Encoding.header(im.Grey); encoding == nil {
+			return optionError("color space %+v", *space.Encoding)
 		}
 	} else if space.Primaries != 0 || space.Transfer != 0 {
 		primaries, transfer := space.Primaries, space.Transfer
@@ -199,6 +203,43 @@ func (e *Encoder) setColor() error {
 		}
 	}
 	return nil
+}
+
+// header returns the color space in the form of the file format, or nil if this is not possible.
+//
+// Parameters:
+//   - isGray: true if there are no primaries.
+func (e *Encoding) header(isGray bool) *jxl.ColourEncoding {
+	const largest = 1.5 // The file format cannot store much larger numbers.
+	transfer := e.Transfer
+	if e.Gamma != 0 {
+		transfer = 4 // One of the code points for a power function. The exponent replaces its exponent.
+	}
+	c := jxl.EncodingFromCICP(1, transfer, 0, 1)
+	if c == nil || !(e.Gamma >= 0 && e.Gamma <= 1) || e.Intent > Absolute || !(e.White[0] > 0 && e.White[1] > 0) {
+		return nil
+	}
+	if e.Gamma != 0 {
+		c.Gamma = e.Gamma
+	}
+	for _, point := range [][2]float64{e.White, e.Red, e.Green, e.Blue} {
+		if !(math.Abs(point[0]) <= largest && math.Abs(point[1]) <= largest) {
+			return nil
+		}
+	}
+	c.RenderingIntent = uint32(e.Intent)
+	c.SetWhite(e.White)
+	if isGray {
+		c.ColourSpace = jxl.CSGrey
+		return c
+	}
+	// The primaries must be the corners of a triangle.
+	red, green := [2]float64{e.Red[0] - e.Blue[0], e.Red[1] - e.Blue[1]}, [2]float64{e.Green[0] - e.Blue[0], e.Green[1] - e.Blue[1]}
+	if math.Abs(red[0]*green[1]-red[1]*green[0]) < 1e-6 {
+		return nil
+	}
+	c.SetPrimaries([3][2]float64{e.Red, e.Green, e.Blue})
+	return c
 }
 
 // WriteFrame adds a frame. The encoder can keep it until the next call, but it does not use the pixels after it returns.

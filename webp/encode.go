@@ -230,6 +230,17 @@ func EncodeRGBA(pixels []byte, width, height, stride int, o *EncodeOptions) ([]b
 	return encodeLossy(yuv.FromRGBA(pixels, width, height, stride, conversion), o)
 }
 
+// Simplify returns a picture that needs less space, because its transparent areas have only one color. It is the same as
+// WebPCleanupTransparentArea in libwebp. The encoder does this itself for a lossy picture, but not for an animation.
+//
+// The function does not change p. The result can use the same memory.
+func (p *Planes) Simplify() (*Planes, error) {
+	if err := errors.Join(checkSize(p.Width, p.Height), p.check()); err != nil {
+		return nil, err
+	}
+	return (*Planes)((*yuv.Picture)(p).Simplify()), nil
+}
+
 // EncodeYUV compresses a picture with the planes Y, U, V and A, and returns the file. The size is from 1 to 16383. For a
 // lossy picture, there is no conversion.
 //

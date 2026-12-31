@@ -89,7 +89,7 @@ func synthetic(width, height int, format PixelFormat, bits, frames int) *picture
 		if format.Type <= Uint16 {
 			limit := float32(int(1)<<bits - 1)
 			for i, s := range samples {
-				samples[i] = float32(quantize(s, limit)) / limit
+				samples[i] = float32(quantize(s, limit)) * float32(1/float64(limit))
 			}
 		}
 		p.frames = append(p.frames, samples)

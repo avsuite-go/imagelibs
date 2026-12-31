@@ -248,6 +248,7 @@ func TestOptions(t *testing.T) {
 		"orientation": func(o *EncodeOptions) { o.Orientation = 9 },
 		"ICC":         func(o *EncodeOptions) { o.Color.ICC = []byte("no profile") },
 		"primaries":   func(o *EncodeOptions) { o.Color.Primaries = 200 },
+		"encoding":    func(o *EncodeOptions) { o.Color.Encoding = &Encoding{White: [2]float64{0.3127, 0.329}, Transfer: 13} },
 		"ticks":       func(o *EncodeOptions) { o.Animation = &Animation{} },
 	} {
 		options := good
@@ -307,6 +308,40 @@ func TestLinear(t *testing.T) {
 		}
 		if decoder.Profile() == nil {
 			t.Errorf("%v: there is no profile", format)
+		}
+	}
+}
+
+// TestCustomEncoding makes sure that a file keeps numbers for a color space without a name, and that it has these numbers
+// in place of a profile if the option Short is set.
+func TestCustomEncoding(t *testing.T) {
+	// These are the primaries of old television sets in Europe, with the transfer function of BT.709 and with a power function.
+	want := Encoding{White: [2]float64{0.3127, 0.329}, Red: [2]float64{0.64, 0.33}, Green: [2]float64{0.29, 0.6}, Blue: [2]float64{0.15, 0.06},
+		Transfer: 1, Intent: Relative}
+	power := want
+	power.Transfer, power.Gamma = 0, 0.4
+	for _, want := range []Encoding{want, power} {
+		for _, distance := range []float32{0, 1} {
+			for _, format := range []PixelFormat{{Channels: 3}, {Channels: 1}} {
+				p := synthetic(16, 16, format, 8, 1)
+				options := p.options(distance, 0)
+				options.Color = ColorSpace{Encoding: &want}
+				for range 2 {
+					decoder, err := NewDecoder(p.encode(t, options), DecodeOptions{})
+					if err != nil {
+						t.Fatal(err)
+					}
+					got := decoder.Encoding()
+					if got == nil || math.Abs(got.White[0]-want.White[0]) > 1e-3 || got.Transfer != want.Transfer ||
+						math.Abs(got.Gamma-want.Gamma) > 1e-3 || format.Channels == 3 && math.Abs(got.Green[0]-want.Green[0]) > 1e-3 {
+						t.Fatalf("%d channels, distance %v: got %+v, expected %+v", format.Channels, distance, got, want)
+					}
+					// The second file starts with a profile that is almost the same.
+					profile := bytes.Clone(decoder.Profile())
+					profile[24]++ // The year.
+					options.Color = ColorSpace{ICC: profile, Short: true}
+				}
+			}
 		}
 	}
 }

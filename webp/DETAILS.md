@@ -56,7 +56,7 @@ err = mux.SetChunk("ICCP", profile)
 file, err = mux.Assemble()
 ```
 
-`DecodeYUV` gives the planes of a lossy picture without a conversion. `EncodeYUV` compresses such planes.
+`DecodeYUV` gives the planes of a lossy picture without a conversion. `EncodeYUV` compresses such planes. `Planes.Simplify` gives one color to each transparent area.
 
 `SetPreset` selects good options for a photo, a drawing, an icon or a text. Set `TargetSize` and `Passes` to get a file with a given size.
 

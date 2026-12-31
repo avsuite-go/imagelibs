@@ -187,6 +187,31 @@ func TestLosslessPlanesAgainstC(t *testing.T) {
 	}
 }
 
+// TestSimplify makes sure that the simple picture gives the same lossy file as the original picture, which TestLossyAgainstC
+// compares with libwebp.
+func TestSimplify(t *testing.T) {
+	o := NewEncodeOptions()
+	for _, p := range syntheticImages() {
+		planes, _ := randomPlanes(p.NRGBA)
+		original := bytes.Clone(planes.Y)
+		simple, err := planes.Simplify()
+		check(t, err)
+		if !bytes.Equal(planes.Y, original) {
+			t.Errorf("%s: the function changed the original picture", p.name)
+		}
+		want, err := EncodeYUV(planes, o)
+		check(t, err)
+		got, err := EncodeYUV(simple, o)
+		check(t, err)
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s: the simple picture gives a different file", p.name)
+		}
+	}
+	if _, err := (&Planes{Width: 2, Height: 2}).Simplify(); err == nil {
+		t.Error("no error for a picture without samples")
+	}
+}
+
 // TestLosslessRoundTrip makes sure that the decoder gives the same pixels.
 func TestLosslessRoundTrip(t *testing.T) {
 	for _, p := range syntheticImages() {

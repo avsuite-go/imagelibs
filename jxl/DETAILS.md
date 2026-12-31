@@ -56,6 +56,8 @@ err := jxl.Encode(w, jxl.Image{Pixels: pixels, Stride: stride}, jxl.EncodeOption
 - The samples are in the color space that `Info.Color` gives. Set `DecodeOptions.SRGB` to get sRGB.
 - `Decoder.Encoding` gives the color space in numbers. `Decoder.Profile` gives it as an ICC profile, also for sRGB. If the file contains no profile, the result is identical to that of libjxl.
 - The encoder keeps each byte of an ICC profile. If a decoder can make the same profile from the numbers of the color space, the file contains only the numbers.
+- Set `ColorSpace.Short` to get the numbers also if they are only almost equal to the profile. libjxl always does this.
+- `ColorSpace.Encoding` gives a color space with any primaries and any white point to the encoder.
 - `EncodeJPEG` compresses a JPEG file without loss, and `RestoreJPEG` gives the same file back.
 - `SetMaxThreads` limits the number of threads.
 - An image can have 2^28 pixels. Set `DecodeOptions.MaxPixels` to change the limit for data that you do not trust.

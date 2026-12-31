@@ -383,7 +383,8 @@ var sampleWriters = [...]func(dst []byte, step int, samples []float32){
 	},
 }
 
-// quantize converts a sample to the nearest integer from 0 to last. NaN becomes 0.
+// quantize converts a sample to the nearest integer from 0 to last. NaN becomes 0. Between two integers, the result is the even
+// one, as in libjxl. This occurs for samples with 9 to 15 bits.
 func quantize(v, last float32) uint32 {
 	switch {
 	case !(v > 0):
@@ -391,5 +392,5 @@ func quantize(v, last float32) uint32 {
 	case v >= 1:
 		return uint32(last)
 	}
-	return uint32(v*last + 0.5)
+	return uint32(math.RoundToEven(float64(v * last)))
 }
