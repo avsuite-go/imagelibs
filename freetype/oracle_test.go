@@ -152,29 +152,7 @@ func describeGlyph(f *Font, g int, o LoadOptions, full bool) string {
 		m.Height, m.BearingX, m.BearingY, m.Advance, glyph.Advance.X, glyph.Advance.Y, m.VertBearingX, m.VertBearingY,
 		m.VertAdvance, m.LinearAdvance, m.LinearVertAdvance, m.LeftSideDelta, m.RightSideDelta)
 	if glyph.Bitmap == nil {
-		var values []int32
-		for i, p := range glyph.Outline.Points {
-			tag := int32(glyph.Outline.Tags[i] & 3)
-			values = append(values, int32(p.X), int32(p.Y), tag)
-			if full {
-				fmt.Fprintf(&b, " (%d,%d,%d)", p.X, p.Y, tag)
-			}
-		}
-		for _, end := range glyph.Outline.Contours {
-			values = append(values, int32(end))
-			if full {
-				fmt.Fprintf(&b, " end=%d", end)
-			}
-		}
-		flags := 0
-		for bit, flag := range map[int]int{2: FlagEvenOdd, 4: FlagReverseFill, 64: FlagOverlap} {
-			if glyph.Outline.Flags&flag != 0 {
-				flags |= bit
-			}
-		}
-		box, _ := glyph.Outline.Box()
-		fmt.Fprintf(&b, " outline=%d,%d,%d,%016x box=%d,%d,%d,%d", len(glyph.Outline.Points), len(glyph.Outline.Contours),
-			flags, checksum(values), box.XMin, box.YMin, box.XMax, box.YMax)
+		b.WriteString(describeOutline(&glyph.Outline, full))
 	}
 	if o.Unscaled {
 		return b.String() + "\n"
@@ -190,6 +168,97 @@ func describeGlyph(f *Font, g int, o LoadOptions, full bool) string {
 	}
 	fmt.Fprintf(&b, " bitmap=%d,%d,%d,%d,%016x\n", bitmap.Left, bitmap.Top, bitmap.Width, bitmap.Height, checksum(bitmap.Pix))
 	return b.String()
+}
+
+// describeOutline returns the same text as the function describe_outline in oracle.c.
+//
+// Parameters:
+//   - o: the outline.
+//   - full: write all points.
+func describeOutline(o *Outline, full bool) string {
+	var b strings.Builder
+	var values []int32
+	for i, p := range o.Points {
+		tag := int32(o.Tags[i] & 3)
+		values = append(values, int32(p.X), int32(p.Y), tag)
+		if full {
+			fmt.Fprintf(&b, " (%d,%d,%d)", p.X, p.Y, tag)
+		}
+	}
+	for _, end := range o.Contours {
+		values = append(values, int32(end))
+		if full {
+			fmt.Fprintf(&b, " end=%d", end)
+		}
+	}
+	flags := 0
+	for bit, flag := range map[int]int{2: FlagEvenOdd, 4: FlagReverseFill, 64: FlagOverlap} {
+		if o.Flags&flag != 0 {
+			flags |= bit
+		}
+	}
+	box, _ := o.Box()
+	fmt.Fprintf(&b, " outline=%d,%d,%d,%016x box=%d,%d,%d,%d", len(o.Points), len(o.Contours), flags, checksum(values),
+		box.XMin, box.YMin, box.XMax, box.YMax)
+	return b.String()
+}
+
+// describeTables returns the same text as the function describe_tables in oracle.c.
+func describeTables(f *Font) string {
+	var b strings.Builder
+	i := f.Info()
+	postScript := 0
+	if i.PostScript {
+		postScript = 1
+	}
+	if o := i.OS2; o != nil {
+		fmt.Fprintln(&b, "os2", o.Weight, o.Selection, o.StrikeoutSize, o.StrikeoutPosition, o.Ascender, o.Descender,
+			o.LineGap, o.WindowsAscender, o.WindowsDescender)
+	}
+	for _, n := range i.Names {
+		fmt.Fprintf(&b, "name %d %d %d %d %d %016x\n", n.Platform, n.Encoding, n.Language, n.ID, len(n.Text), checksum(n.Text))
+	}
+	fmt.Fprintf(&b, "postscript %s %d\n", i.PostScriptName, postScript)
+	var glyphs []uint32
+	for code := range uint32(0x3000) {
+		for selector := uint32(0xFE00); selector < 0xFE10; selector += 5 {
+			glyphs = append(glyphs, uint32(f.VariantIndex(code, selector)))
+		}
+	}
+	fmt.Fprintf(&b, "variants %016x\n", checksum(glyphs))
+	return b.String()
+}
+
+// describeShapes returns the same text as the function describe_shapes in oracle.c.
+//
+// Parameters:
+//   - f: the font.
+//   - g: the glyph.
+//   - o: the options.
+//   - strength: the strength of the change.
+func describeShapes(f *Font, g int, o LoadOptions, strength int64) string {
+	var b strings.Builder
+	fmt.Fprint(&b, g)
+	if advance, err := f.Advance(g); err == nil {
+		fmt.Fprintf(&b, " advance=%d", advance)
+	}
+	glyph, err := f.Load(g, o)
+	if err != nil || glyph.Bitmap != nil {
+		return b.String() + " no outline\n"
+	}
+	describe := func(change func(g *Glyph) error) {
+		thicker := glyph.Clone()
+		if change(thicker) != nil {
+			b.WriteString(" error")
+		} else {
+			b.WriteString(describeOutline(&thicker.Outline, false))
+		}
+	}
+	for _, inside := range []bool{false, true} {
+		describe(func(g *Glyph) error { return g.StrokeBorder(strength, inside) })
+	}
+	describe(func(g *Glyph) error { return g.Embolden(strength) })
+	return b.String() + "\n"
 }
 
 // loadFlags returns the flags of the C library for options.
@@ -256,6 +325,7 @@ type comparison struct {
 	name    string
 	options LoadOptions
 	size    [4]int // the width, the height and the resolutions
+	line    int    // the distance from the descender to the ascender. It replaces the size.
 	matrix  [6]int
 }
 
@@ -270,6 +340,8 @@ var comparisons = []comparison{
 	{name: "normal wide", size: [4]int{11 * 64, 17 * 64, 96, 72}},
 	{name: "auto", options: LoadOptions{ForceAutoHint: true}, size: [4]int{14 * 64}},
 	{name: "auto mono", options: LoadOptions{ForceAutoHint: true, Target: TargetMono}, size: [4]int{12 * 64}},
+	{name: "line", line: 24*64 + 13},
+	{name: "line plain", options: LoadOptions{NoHinting: true}, line: 100 * 64},
 	{name: "rotated", options: LoadOptions{Target: TargetLight}, size: [4]int{20 * 64}, matrix: [6]int{56756, -32768, 32768, 56756, 100, -30}},
 }
 
@@ -317,6 +389,8 @@ func compareFile(t *testing.T, file, metrics []byte) {
 			}
 		}
 		sameText(t, "font", describeFont(f), want)
+		want, _ = o.request("tables", "", nil)
+		sameText(t, "tables", describeTables(f), want)
 		for _, c := range comparisons {
 			compareGlyphs(t, o, f, c)
 		}
@@ -410,6 +484,9 @@ func (c *comparison) apply(f *Font) (string, error) {
 	m := c.transformation()
 	f.SetTransform(Matrix{XX: int64(m[0]), XY: int64(m[1]), YX: int64(m[2]), YY: int64(m[3])}, Vector{X: int64(m[4]), Y: int64(m[5])})
 	s, err := f.SetSize(int64(c.size[0]), int64(c.size[1]), c.size[2], c.size[3])
+	if c.line != 0 {
+		s, err = f.SetLineSize(int64(c.line))
+	}
 	return fmt.Sprintf("%d %d %d %d %d %d %d %d\n", s.XPPEM, s.YPPEM, s.XScale, s.YScale, s.Ascender, s.Descender, s.Height,
 		s.MaxAdvance), err
 }
@@ -431,6 +508,22 @@ func (c *comparison) describeGlyphs(f *Font, step int) string {
 	var b strings.Builder
 	for g := 0; g < f.Info().Glyphs; g += step {
 		b.WriteString(describeGlyph(f, g, c.options, false))
+	}
+	return b.String()
+}
+
+// thickness is the strength of the change for describeShapes.
+const thickness = 90
+
+// describeShapes describes thicker outlines of the glyphs of a font.
+//
+// Parameters:
+//   - f: the font.
+//   - step: the distance between two glyphs.
+func (c *comparison) describeShapes(f *Font, step int) string {
+	var b strings.Builder
+	for g := 0; g < f.Info().Glyphs; g += step {
+		b.WriteString(describeShapes(f, g, c.options, thickness))
 	}
 	return b.String()
 }
@@ -464,6 +557,9 @@ func compareGlyphs(t *testing.T, o *oracle, f *Font, c comparison) {
 	t.Helper()
 	o.request("matrix", strings.Trim(fmt.Sprint(c.transformation()), "[]"), nil)
 	want, ok := o.request("size", strings.Trim(fmt.Sprint(c.size), "[]"), nil)
+	if c.line != 0 {
+		want, ok = o.request("line", fmt.Sprint(c.line), nil)
+	}
 	got, err := c.apply(f)
 	if (err == nil) != ok {
 		t.Errorf("%s: got error %v, want success: %v", c.name, err, ok)
@@ -482,6 +578,8 @@ func compareGlyphs(t *testing.T, o *oracle, f *Font, c comparison) {
 	if got := c.describeGlyphs(f, step); !sameText(t, c.name, got, want) {
 		showDifference(t, o, f, c, step, got, want)
 	}
+	want, _ = o.request("shapes", fmt.Sprintf("%d 0 %d %d %d", loadFlags(c.options), glyphs, 3*step, thickness), nil)
+	sameText(t, c.name+" shapes", c.describeShapes(f, 3*step), want)
 	step = glyphs/70 + 1
 	want, _ = o.request("kerning", fmt.Sprintf("0 %d %d", glyphs, step), nil)
 	sameText(t, c.name+" kerning", describeKerning(f, step), want)

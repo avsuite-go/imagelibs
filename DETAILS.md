@@ -7,6 +7,7 @@ One repository contains one Go module for each library. The file `go.work` conne
 | Directory | Contents |
 | --- | --- |
 | `freetype` | Fonts and their glyphs, a port of FreeType. See [its details](freetype/DETAILS.md) |
+| `harfbuzz` | Selection and positions of glyphs for a text, a port of HarfBuzz. See [its details](harfbuzz/DETAILS.md) |
 | `jpeg` | JPEG pictures, a port of libjpeg-turbo. See [its details](jpeg/DETAILS.md) |
 | `jxl` | JPEG XL pictures and animations, a port of libjxl. See [its details](jxl/DETAILS.md) |
 | `lcms` | Color profiles and transforms, a port of Little CMS. See [its details](lcms/DETAILS.md) |

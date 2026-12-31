@@ -46,6 +46,10 @@ type (
 	Charmap = font.Charmap
 	// Encoding is the set of characters of a Charmap.
 	Encoding = font.Encoding
+	// Name is an entry of the table "name" of a font.
+	Name = font.Name
+	// OS2 has fields of the table "OS/2" of a font.
+	OS2 = font.OS2
 	// Vector is a point or a distance.
 	Vector = fixed.Vector
 	// Matrix is a linear transformation.
@@ -213,7 +217,21 @@ func (f *Font) SetSize(width, height int64, xResolution, yResolution int) (SizeM
 		xResolution, yResolution = 72, 72
 	}
 	pixels := func(size int64, resolution int) int64 { return (max(size, 64)*int64(resolution) + 36) / 72 }
-	size, err := f.driver.SetSize(pixels(width, xResolution), pixels(height, yResolution), xResolution, yResolution)
+	return f.setSize(font.SizeRequest{Width: pixels(width, xResolution), Height: pixels(height, yResolution),
+		XResolution: xResolution, YResolution: yResolution})
+}
+
+// SetLineSize selects the size at which the distance from the descender to the ascender has a value.
+//
+// Parameters:
+//   - height: the distance in 1/64 pixel.
+func (f *Font) SetLineSize(height int64) (SizeMetrics, error) {
+	return f.setSize(font.SizeRequest{Height: height, XResolution: 72, YResolution: 72, Line: true})
+}
+
+// setSize selects a size.
+func (f *Font) setSize(r font.SizeRequest) (SizeMetrics, error) {
+	size, err := f.driver.SetSize(r)
 	if err != nil {
 		return SizeMetrics{}, err
 	}
@@ -238,6 +256,59 @@ func sameIfZero[T int | int64](a, b T) (T, T) {
 //   - m: the matrix.
 //   - delta: the distance after the matrix.
 func (f *Font) SetTransform(m Matrix, delta Vector) { f.matrix, f.delta = m, delta }
+
+// SetLineMetrics replaces the ascender, the descender and the height of a line in Info. Select the size again after it.
+//
+// Parameters:
+//   - ascender, descender, height: the distances in font units. They have 16 bits.
+func (f *Font) SetLineMetrics(ascender, descender, height int64) {
+	i := f.driver.Info()
+	i.Ascender, i.Descender, i.Height = int64(int16(ascender)), int64(int16(descender)), int64(int16(height))
+}
+
+// Table returns a table of a TrueType or OpenType font, or nil if the font does not have it. Do not change its contents.
+//
+// Parameters:
+//   - tag: the name of the table, which has 4 letters.
+func (f *Font) Table(tag string) []byte {
+	if t, ok := f.driver.(font.Tables); ok && len(tag) == 4 {
+		return t.Table(tag)
+	}
+	return nil
+}
+
+// VariantIndex returns the glyph for a character that a variation selector follows. The result is 0 if there is no such
+// glyph. It is necessary that a Unicode character map is active.
+func (f *Font) VariantIndex(code, selector uint32) int {
+	s, ok := f.driver.(font.Selectors)
+	if !ok || f.charmap == nil || f.charmap.Encoding != EncodingUnicode {
+		return 0
+	}
+	glyph, usual := s.Variant(code, selector)
+	if usual {
+		return f.GlyphIndex(code)
+	}
+	return glyph
+}
+
+// Advance returns the horizontal advance of a glyph without hints, at the current size. The format is 16.16, and the unit
+// is the pixel. The function is much faster than Load.
+func (f *Font) Advance(glyph int) (int64, error) {
+	if glyph < 0 || glyph >= f.driver.Info().Glyphs {
+		return 0, ErrGlyph
+	}
+	const precision = 1024 // from 1/64 pixel to 1/65536 pixel
+	if a, ok := f.driver.(font.LinearAdvancer); ok {
+		if advance, known := a.LinearAdvance(glyph); known {
+			return fixed.Mul(precision*advance, f.size.XScale), nil
+		}
+	}
+	g, err := f.Load(glyph, LoadOptions{NoHinting: true})
+	if err != nil {
+		return 0, err
+	}
+	return g.Advance.X * precision, nil
+}
 
 // Kerning returns the correction of the distance between two glyphs at the current size, in full pixels.
 func (f *Font) Kerning(left, right int) Vector {

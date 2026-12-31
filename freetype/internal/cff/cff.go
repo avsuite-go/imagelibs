@@ -9,6 +9,7 @@ package cff
 import (
 	"strings"
 
+	"github.com/avsuite-go/imagelibs/freetype/internal/data"
 	"github.com/avsuite-go/imagelibs/freetype/internal/fixed"
 	"github.com/avsuite-go/imagelibs/freetype/internal/font"
 	"github.com/avsuite-go/imagelibs/freetype/internal/outline"
@@ -44,7 +45,7 @@ func New(tables *sfnt.Font) (*Font, error) {
 	}
 	f := &Font{table: t, info: &tables.Info, tables: tables, strike: -1}
 	f.setMatrices(f.info.UnitsPerEM)
-	f.info.Format = "CFF"
+	f.info.Format, f.info.PostScript = "CFF", !t.isCFF2
 	f.info.Glyphs = t.glyphs.count
 	f.info.HasNames = f.info.HasNames || !t.top.isCID && !t.isCFF2
 	f.addCharmaps()
@@ -61,7 +62,7 @@ func Open(file []byte, index int) (*Font, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &Font{table: t, info: &font.Info{Format: "CFF"}, strike: -1}
+	f := &Font{table: t, info: &font.Info{Format: "CFF", PostScript: true}, strike: -1}
 	f.setMatrices(1000)
 	f.setInfo(index)
 	if !t.top.isCID {
@@ -124,6 +125,9 @@ func (d *fontDict) normalize() {
 func (f *Font) setInfo(index int) {
 	d, i := &f.top.fontDict, f.info
 	i.Faces, i.Glyphs, i.Scalable = f.names.count, f.glyphs.count, true
+	if index < f.names.count {
+		i.PostScriptName = string(f.names.item(index))
+	}
 	if d.isCID {
 		i.Glyphs = 1
 		for cid := range f.cids {
@@ -138,8 +142,8 @@ func (f *Font) setInfo(index int) {
 	i.Height = max(int64(int16(i.UnitsPerEM*12/10)), i.Ascender-i.Descender)
 	i.UnderlinePosition, i.UnderlineThickness = int64(int16(d.underlinePosition)), int64(int16(d.underlineThickness))
 
-	if i.Family = f.text(d.familyName); i.Family == "" && index < f.names.count {
-		i.Family = withoutSubset(string(f.names.item(index)))
+	if i.Family = f.text(d.familyName); i.Family == "" {
+		i.Family = withoutSubset(i.PostScriptName)
 	}
 	if i.Family != "" {
 		i.Style, _ = font.StyleName(i.Family, f.text(d.fullName))
@@ -184,6 +188,31 @@ func (f *Font) addCharmaps() {
 	}
 }
 
+// LinearAdvance returns the advance of a glyph in font units. The table "hmtx" has priority over the program of the glyph.
+func (f *Font) LinearAdvance(g int) (int64, bool) {
+	if f.tables == nil || !f.tables.HorizontalAdvances() {
+		return 0, false
+	}
+	_, advance := f.tables.HorizontalMetrics(g)
+	return advance, true
+}
+
+// Table returns a table of the OpenType font, or nil.
+func (f *Font) Table(tag string) data.Bytes {
+	if f.tables == nil {
+		return nil
+	}
+	return f.tables.Table(tag)
+}
+
+// Variant returns the glyph for a character with a variation selector. Refer to font.Selectors.
+func (f *Font) Variant(code, selector uint32) (glyph int, usual bool) {
+	if f.tables == nil {
+		return 0, false
+	}
+	return f.tables.Variant(code, selector)
+}
+
 // Info returns the properties of the font.
 func (f *Font) Info() *font.Info { return f.info }
 
@@ -209,13 +238,13 @@ func (f *Font) Kerning(left, right int) fixed.Vector {
 	return f.tables.Kerning(left, right)
 }
 
-// SetSize selects the size of the em square in 1/64 pixel.
-func (f *Font) SetSize(width, height int64, _, _ int) (size font.SizeMetrics, err error) {
+// SetSize selects a size.
+func (f *Font) SetSize(r font.SizeRequest) (size font.SizeMetrics, err error) {
 	strike := -1
 	if f.tables != nil {
-		size, strike, err = f.tables.SelectSize(width, height)
+		size, strike, err = f.tables.SelectSize(r)
 	} else {
-		size, err = font.NewSize(f.info, width, height)
+		size, err = font.NewSize(f.info, r)
 	}
 	if err == nil {
 		f.size, f.strike = size, strike

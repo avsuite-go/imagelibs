@@ -163,6 +163,12 @@ func (f *Font) onlyMissingGlyph() bool {
 	return found == 0 || found > 0 && f.GlyphName(found) == ".notdef"
 }
 
+// LinearAdvance returns the advance of a glyph in font units.
+func (f *Font) LinearAdvance(g int) (int64, bool) {
+	_, advance := f.HorizontalMetrics(g)
+	return advance, true
+}
+
 // Info returns the properties of the font.
 func (f *Font) Info() *font.Info { return &f.Font.Info }
 
@@ -171,9 +177,9 @@ func (f *Font) AutoHint(light bool) bool {
 	return light || f.locations > 0 && len(f.interp.code[fontProgram]) == 0 && len(f.interp.code[sizeProgram]) <= 7
 }
 
-// SetSize selects the size of the em square in 1/64 pixel.
-func (f *Font) SetSize(width, height int64, xResolution, yResolution int) (font.SizeMetrics, error) {
-	size, strike, err := f.SelectSize(width, height)
+// SetSize selects a size.
+func (f *Font) SetSize(r font.SizeRequest) (font.SizeMetrics, error) {
+	size, strike, err := f.SelectSize(r)
 	if err != nil {
 		return size, err
 	}
@@ -191,9 +197,9 @@ func (f *Font) SetSize(width, height int64, xResolution, yResolution int) (font.
 		h.MaxAdvance = fixed.PixRound(fixed.Mul(f.MaxAdvance, h.XScale))
 	}
 	f.hinted = h
-	resolution := yResolution
+	resolution := r.YResolution
 	if h.XPPEM > h.YPPEM {
-		resolution = xResolution
+		resolution = r.XResolution
 	}
 	f.interp.setSize(h, resolution)
 	return size, nil

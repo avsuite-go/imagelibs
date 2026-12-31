@@ -154,8 +154,9 @@ const (
 	trigMaxIters = 23
 
 	// AnglePi is the angle of 180 degrees. Angles have the format 16.16 and the unit degree.
-	AnglePi  = 180 << 16
-	anglePi2 = 90 << 16
+	AnglePi = 180 << 16
+	// AnglePi2 is the angle of 90 degrees.
+	AnglePi2 = 90 << 16
 	anglePi4 = 45 << 16
 )
 
@@ -179,7 +180,7 @@ func polarize(v Vector) (length, angle int64) {
 	x, y := v.X, v.Y
 	switch {
 	case y > x && y > -x:
-		angle = anglePi2
+		angle = AnglePi2
 		x, y = y, -x
 	case y > x:
 		angle = -AnglePi
@@ -188,7 +189,7 @@ func polarize(v Vector) (length, angle int64) {
 		}
 		x, y = -x, -y
 	case y < -x:
-		angle = -anglePi2
+		angle = -AnglePi2
 		x, y = -y, x
 	}
 	for i := 1; i < trigMaxIters; i++ {
@@ -210,6 +211,83 @@ func polarize(v Vector) (length, angle int64) {
 	return x, angle
 }
 
+// rotate turns v by an angle with the CORDIC algorithm. The result has a scale, the same as for polarize.
+func rotate(v Vector, angle int64) Vector {
+	x, y := v.X, v.Y
+	for ; angle < -anglePi4; angle += AnglePi2 {
+		x, y = y, -x
+	}
+	for ; angle > anglePi4; angle -= AnglePi2 {
+		x, y = -y, x
+	}
+	for i := 1; i < trigMaxIters; i++ {
+		b := int64(1) << (i - 1)
+		dx, dy := (y+b)>>i, (x+b)>>i
+		if angle < 0 {
+			x, y = x+dx, y-dy
+			angle += arctan[i-1]
+		} else {
+			x, y = x-dx, y+dy
+			angle -= arctan[i-1]
+		}
+	}
+	return Vector{x, y}
+}
+
+// removeScale removes the scale of the CORDIC algorithm from a coordinate.
+func removeScale(v int64) int64 {
+	if v < 0 {
+		return -removeScale(-v)
+	}
+	return int64((uint64(v)*trigScale + 0x40000000) >> 32)
+}
+
+// Unit returns the vector with the length 1 and an angle. The coordinates have the format 16.16.
+func Unit(angle int64) Vector {
+	v := rotate(Vector{X: trigScale >> 8}, angle)
+	return Vector{(v.X + 0x80) >> 8, (v.Y + 0x80) >> 8}
+}
+
+// Tan returns the tangent of an angle in the format 16.16.
+func Tan(angle int64) int64 {
+	v := rotate(Vector{X: 1 << 24}, angle)
+	return Div(v.Y, v.X)
+}
+
+// Polar returns the vector with a length and an angle.
+func Polar(length, angle int64) Vector {
+	v := Vector{X: length}
+	if angle == 0 || length == 0 {
+		return v
+	}
+	v, shift := prenormalize(v)
+	v = rotate(v, angle)
+	restore := func(c int64) int64 {
+		c = removeScale(c)
+		if shift <= 0 {
+			return c << -shift
+		}
+		half := int64(1) << (shift - 1)
+		if c < 0 {
+			half--
+		}
+		return (c + half) >> shift
+	}
+	return Vector{restore(v.X), restore(v.Y)}
+}
+
+// AngleDifference returns the angle from a to b. The result is larger than -180 degrees, and not larger than 180 degrees.
+func AngleDifference(a, b int64) int64 {
+	d := b - a
+	for d <= -AnglePi {
+		d += 2 * AnglePi
+	}
+	for d > AnglePi {
+		d -= 2 * AnglePi
+	}
+	return d
+}
+
 // Length returns the length of v.
 func (v Vector) Length() int64 {
 	if v.X == 0 {
@@ -220,7 +298,7 @@ func (v Vector) Length() int64 {
 	}
 	n, shift := prenormalize(v)
 	x, _ := polarize(n)
-	x = (x*trigScale + 0x40000000) >> 32
+	x = removeScale(x)
 	if shift > 0 {
 		return (x + 1<<(shift-1)) >> shift
 	}

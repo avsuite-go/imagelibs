@@ -43,13 +43,13 @@ func golden(t testing.TB) string {
 	var b strings.Builder
 	for _, name := range ownFonts {
 		f := openTestFont(t, name)
-		fmt.Fprintf(&b, "%s: font %016x\n", name, checksum([]byte(describeFont(f))))
+		fmt.Fprintf(&b, "%s: font %016x\n", name, checksum([]byte(describeFont(f)+describeTables(f))))
 		for _, c := range comparisons {
 			size, err := c.apply(f)
 			if err != nil {
 				t.Fatal(err)
 			}
-			text := size + c.describeGlyphs(f, 1) + describeKerning(f, 1)
+			text := size + c.describeGlyphs(f, 1) + c.describeShapes(f, 1) + describeKerning(f, 1)
 			fmt.Fprintf(&b, "%s: %s %016x\n", name, c.name, checksum([]byte(text)))
 		}
 	}
@@ -92,6 +92,7 @@ func exercise(file []byte) {
 		return
 	}
 	describeFont(f)
+	describeTables(f)
 	for _, c := range comparisons {
 		if _, err := c.apply(f); err != nil {
 			continue
@@ -99,6 +100,7 @@ func exercise(file []byte) {
 		for g := range min(f.Info().Glyphs, 12) {
 			if glyph, err := f.Load(g, c.options); err == nil && !c.options.Unscaled {
 				glyph.Render(true)
+				describeShapes(f, g, c.options, thickness)
 			}
 			f.Kerning(g, g+1)
 		}

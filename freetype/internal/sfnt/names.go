@@ -5,7 +5,11 @@
 package sfnt
 
 import (
+	"iter"
+	"strings"
+
 	"github.com/avsuite-go/imagelibs/freetype/internal/data"
+	"github.com/avsuite-go/imagelibs/freetype/internal/font"
 	"github.com/avsuite-go/imagelibs/freetype/internal/psnames"
 )
 
@@ -27,23 +31,14 @@ const (
 	platformMicrosoft = 3
 )
 
-// nameRecord is one name in the table "name".
-type nameRecord struct {
-	platform, encoding, language, id int
-	text                             data.Bytes
-}
-
 // ascii changes a name to ASCII. Other characters become question marks.
 //
 // Parameters:
+//   - r: the name.
 //   - size: the number of bytes in a character, 1 or 2.
-func (r *nameRecord) ascii(size int) string {
+func ascii(r *font.Name, size int) string {
 	var result []byte
-	for off := 0; off+size <= len(r.text); off += size {
-		c := r.text.U8(off)
-		if size == 2 {
-			c = r.text.U16(off)
-		}
+	for c := range characters(r.Text, size) {
 		if c == 0 {
 			break
 		}
@@ -55,8 +50,57 @@ func (r *nameRecord) ascii(size int) string {
 	return string(result)
 }
 
+// characters returns the characters of a text.
+//
+// Parameters:
+//   - text: the text.
+//   - size: the number of bytes in a character, 1 or 2.
+func characters(text data.Bytes, size int) iter.Seq[int] {
+	read := text.U8
+	if size == 2 {
+		read = text.U16
+	}
+	return func(yield func(int) bool) {
+		for off := 0; off+size <= len(text) && yield(read(off)); off += size {
+		}
+	}
+}
+
+// postScriptName returns the PostScript name of the font, or an empty string. The name does not have the characters that
+// PostScript does not permit.
+func postScriptName(records []font.Name) string {
+	const id, english, windowsEnglish = 6, 0, 0x409
+	var windows, apple *font.Name
+	for i := range records {
+		r := &records[i]
+		switch {
+		case r.ID != id:
+		case r.Platform == platformMicrosoft && r.Encoding <= 1 && (windows == nil || r.Language == windowsEnglish):
+			windows = r
+		case r.Platform == platformMacintosh && r.Encoding == 0 && (apple == nil || r.Language == english):
+			apple = r
+		}
+	}
+	clean := func(r *font.Name, size int) string {
+		if r == nil {
+			return ""
+		}
+		var name []byte
+		for c := range characters(r.Text, size) {
+			if c > 32 && c < 127 && !strings.ContainsRune("[](){}<>/%", rune(c)) {
+				name = append(name, byte(c))
+			}
+		}
+		return string(name)
+	}
+	if name := clean(windows, 2); name != "" {
+		return name
+	}
+	return clean(apple, 1)
+}
+
 // readNameRecords reads all names of the table "name".
-func readNameRecords(b data.Bytes) []nameRecord {
+func readNameRecords(b data.Bytes) []font.Name {
 	if len(b) < 6 {
 		return nil
 	}
@@ -65,42 +109,52 @@ func readNameRecords(b data.Bytes) []nameRecord {
 	if start > len(b) {
 		return nil
 	}
+	tags, tagCount := start+2, 0
 	if b.U16(0) == 1 {
-		start += 2 + 4*b.U16(start)
+		tagCount = b.U16(start)
+		start = tags + 4*tagCount
 	}
-	var records []nameRecord
+	// hasTag tells if the font has a text for a language number of its own.
+	hasTag := func(language int) bool {
+		tag := tags + 4*(language-0x8000)
+		offset := storage + b.U16(tag+2)
+		return language-0x8000 < tagCount && b.U16(tag) != 0 && offset >= start && b.Has(offset, b.U16(tag))
+	}
+	var records []font.Name
 	for i := range count {
 		e := 6 + 12*i
 		length, offset := b.U16(e+8), storage+b.U16(e+10)
-		if length == 0 || offset < start || !b.Has(offset, length) {
+		if length == 0 || offset < start || !b.Has(offset, length) ||
+			b.U16(0) == 1 && b.U16(e+4) >= 0x8000 && !hasTag(b.U16(e+4)) {
 			continue
 		}
-		records = append(records, nameRecord{b.U16(e), b.U16(e + 2), b.U16(e + 4), b.U16(e + 6), b[offset : offset+length]})
+		records = append(records, font.Name{Platform: b.U16(e), Encoding: b.U16(e + 2), Language: b.U16(e + 4),
+			ID: b.U16(e + 6), Text: b[offset : offset+length]})
 	}
 	return records
 }
 
 // findName returns the best name with an identifier, or an empty string. English names have priority.
-func findName(records []nameRecord, id int) string {
-	var apple, appleRoman, windows, unicode *nameRecord
+func findName(records []font.Name, id int) string {
+	var apple, appleRoman, windows, unicode *font.Name
 	english := false
 	for i := range records {
 		r := &records[i]
-		if r.id != id {
+		if r.ID != id {
 			continue
 		}
-		switch r.platform {
+		switch r.Platform {
 		case platformUnicode, platformISO:
 			unicode = r
 		case platformMacintosh:
-			if r.language == 0 {
+			if r.Language == 0 {
 				apple = r
-			} else if r.encoding == 0 {
+			} else if r.Encoding == 0 {
 				appleRoman = r
 			}
 		case platformMicrosoft:
-			isEnglish := r.language&0x3FF == 9
-			if (windows == nil || isEnglish) && (r.encoding == 0 || r.encoding == 1 || r.encoding == 10) {
+			isEnglish := r.Language&0x3FF == 9
+			if (windows == nil || isEnglish) && (r.Encoding == 0 || r.Encoding == 1 || r.Encoding == 10) {
 				windows, english = r, isEnglish
 			}
 		}
@@ -110,11 +164,11 @@ func findName(records []nameRecord, id int) string {
 	}
 	switch {
 	case windows != nil && (apple == nil || english):
-		return windows.ascii(2)
+		return ascii(windows, 2)
 	case apple != nil:
-		return apple.ascii(1)
+		return ascii(apple, 1)
 	case unicode != nil:
-		return unicode.ascii(2)
+		return ascii(unicode, 2)
 	}
 	return ""
 }
@@ -122,6 +176,7 @@ func findName(records []nameRecord, id int) string {
 // readNames finds the family and the style of the font.
 func (f *Font) readNames() {
 	records := readNameRecords(f.Table("name"))
+	f.Names, f.PostScriptName = records, postScriptName(records)
 	first := func(ids ...int) string {
 		for _, id := range ids {
 			if name := findName(records, id); name != "" {
@@ -130,7 +185,7 @@ func (f *Font) readNames() {
 		}
 		return ""
 	}
-	if f.os2 != nil && f.os2.selection&(1<<8) != 0 {
+	if f.OS2 != nil && f.OS2.Selection&(1<<8) != 0 {
 		f.Family = first(nameTypographicFamily, nameFamily)
 		f.Style = first(nameTypographicSubfamly, nameSubfamily)
 		return

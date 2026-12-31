@@ -66,7 +66,8 @@ func (f *Font) setInfo() {
 	i := &f.info
 	*i = font.Info{Format: "Type 1", Family: f.family, Faces: 1, Glyphs: len(f.names), Scalable: true, HasNames: true,
 		Bold: f.weight == "Bold" || f.weight == "Black", Italic: f.italicAngle != 0, FixedWidth: f.fixedPitch,
-		UnitsPerEM: f.unitsPerEM, UnderlinePosition: int64(f.underlinePosition), UnderlineThickness: int64(f.underlineThickness)}
+		UnitsPerEM: f.unitsPerEM, UnderlinePosition: int64(f.underlinePosition), UnderlineThickness: int64(f.underlineThickness),
+		PostScriptName: f.name, PostScript: true}
 	if i.UnitsPerEM == 0 {
 		i.UnitsPerEM = 1000
 	}
@@ -117,6 +118,9 @@ func (f *Font) Advance(g int) int64 {
 	advance, _ := f.data.Advance(f.programs[g])
 	return (int64(advance) + 0x8000) >> 16
 }
+
+// LinearAdvance returns the advance of a glyph in font units.
+func (f *Font) LinearAdvance(g int) (int64, bool) { return f.Advance(g), true }
 
 // addCharmaps adds the character maps for the names of the glyphs and for the encoding of the font.
 func (f *Font) addCharmaps() error {
@@ -175,9 +179,9 @@ func (f *Font) GlyphName(g int) string {
 	return f.names[g]
 }
 
-// SetSize selects the size of the em square in 1/64 pixel.
-func (f *Font) SetSize(width, height int64, _, _ int) (font.SizeMetrics, error) {
-	size, err := font.NewSize(&f.info, width, height)
+// SetSize selects a size.
+func (f *Font) SetSize(r font.SizeRequest) (font.SizeMetrics, error) {
+	size, err := font.NewSize(&f.info, r)
 	if err == nil {
 		f.size = size
 	}
