@@ -12,6 +12,7 @@ import (
 	"github.com/avsuite-go/imagelibs/freetype/internal/font"
 	"github.com/avsuite-go/imagelibs/freetype/internal/outline"
 	"github.com/avsuite-go/imagelibs/freetype/internal/raster"
+	"github.com/avsuite-go/imagelibs/freetype/internal/stroke"
 )
 
 // ErrTooLarge tells that the picture of a glyph is too large.
@@ -75,6 +76,35 @@ func (g *Glyph) Transform(m Matrix, delta Vector) {
 	g.Outline.Transform(&m)
 	g.Outline.Translate(delta)
 	g.Advance = g.Advance.Transform(&m)
+}
+
+// Clone returns an independent copy.
+func (g *Glyph) Clone() *Glyph {
+	c := *g
+	c.Outline = *g.Outline.Clone()
+	return &c
+}
+
+// Embolden makes the outline thicker. It does not change the metrics.
+//
+// Parameters:
+//   - strength: the distance that the width and the height increase, in 1/64 pixel.
+func (g *Glyph) Embolden(strength int64) error { return g.Outline.Embolden(strength) }
+
+// StrokeBorder replaces the outline with one edge of a line that follows the outline. The line has round corners.
+//
+// Parameters:
+//   - radius: half of the width of the line, in 1/64 pixel.
+//   - inside: use the edge in the black area, and not the edge outside this area.
+func (g *Glyph) StrokeBorder(radius int64, inside bool) error {
+	if g.Bitmap != nil {
+		return ErrGlyph
+	}
+	o, err := stroke.Border(&g.Outline, radius, inside)
+	if err == nil {
+		g.Outline = o
+	}
+	return err
 }
 
 // Render draws the glyph. If the font has a picture for the glyph, the result is this picture.

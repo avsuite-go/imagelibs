@@ -27,8 +27,14 @@ The unit of most distances is 1/64 pixel. Scales and matrices have the format 16
 | `SetSize`, `SetTransform` | Set the size and a matrix for all glyphs |
 | `Load` | Gives the outline and the metrics of a glyph with hints |
 | `Glyph.Transform`, `Glyph.Render` | Change a glyph, and draw it with 256 gray levels |
+| `Glyph.Clone`, `Glyph.Embolden` | Copy a glyph, and make its outline thicker |
+| `Glyph.StrokeBorder` | Replaces the outline with one edge of a line with round corners that follows it |
 | `Glyph.Outline` | Points, lines and curves. `Decompose` sends them to a `Sink` |
 | `Kerning` | The correction of the distance between two glyphs |
+| `VariantIndex` | Finds the glyph of a character with a variation selector |
+| `Advance` | The width of a glyph without hints. It does not load the glyph, thus it is fast |
+| `SetLineSize`, `SetLineMetrics` | Set the size from the height of a line, and replace this height |
+| `Table` | The contents of a table, for a library such as [harfbuzz](../harfbuzz/DETAILS.md) |
 
 `LoadOptions` has the load flags of the C library:
 
@@ -56,6 +62,7 @@ Do not use a `Font` in two goroutines at the same time. A `Glyph` is independent
 | `internal/psnames` | Names of glyphs, and character maps that use them |
 | `internal/autofit` | The automatic hinter for Latin, CJK and other scripts |
 | `internal/raster` | Conversion of outlines to gray levels |
+| `internal/stroke` | Lines that follow an outline |
 | `internal/outline`, `internal/fixed`, `internal/data` | Outlines, fixed-point numbers, safe access to files |
 
 Each format implements `Driver`. The automatic hinter uses the same interface, thus it operates with all formats.
@@ -81,7 +88,8 @@ The module does not have these functions of the C library:
 - The formats PCF, BDF, PFR, Windows FNT, Type 42, CID-keyed Type 1 and WOFF2.
 - Pictures in the PNG and SVG formats, and colored layers.
 - Stem darkening. It is off by default in the C library.
-- The filters for LCD screens, the drawing of pictures with one bit for each pixel, the outline stroker and the cache.
+- The filters for LCD screens, the drawing of pictures with one bit for each pixel and the cache.
+- Lines with corners and ends that are not round.
 - Vertical text. The metrics are available in `Metrics`.
 - The pedantic mode of the interpreter.
 

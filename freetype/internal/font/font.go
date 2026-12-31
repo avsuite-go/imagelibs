@@ -8,6 +8,7 @@ package font
 import (
 	"errors"
 
+	"github.com/avsuite-go/imagelibs/freetype/internal/data"
 	"github.com/avsuite-go/imagelibs/freetype/internal/fixed"
 	"github.com/avsuite-go/imagelibs/freetype/internal/outline"
 )
@@ -102,6 +103,33 @@ type Info struct {
 	MaxAdvance                            int64
 	UnderlinePosition, UnderlineThickness int64
 	Charmaps                              []*Charmap
+
+	PostScriptName string
+	PostScript     bool   // the outlines are of the PostScript type, in the format Type 1 or CFF version 1
+	Names          []Name // the table "name"
+	OS2            *OS2   // the table "OS/2", or nil
+}
+
+// Name is an entry of the table "name".
+type Name struct {
+	Platform, Encoding, Language, ID int
+	Text                             []byte
+}
+
+// OS2 has fields of the table "OS/2". The unit of the distances is the font unit.
+type OS2 struct {
+	Weight                            int // from 1 to 1000
+	Selection                         int
+	StrikeoutSize, StrikeoutPosition  int64
+	Ascender, Descender, LineGap      int64
+	WindowsAscender, WindowsDescender int64
+}
+
+// SizeRequest is the size that a program needs.
+type SizeRequest struct {
+	Width, Height            int64 // the unit is 1/64 pixel. If one of them is 0, both are equal.
+	XResolution, YResolution int   // the unit is dots per inch. Only hinting programs use the resolutions.
+	Line                     bool  // the size is the distance from the descender to the ascender, and not the em square
 }
 
 // SizeMetrics has the properties of a font at a size. The scales have the format 16.16. The unit of the distances is
@@ -125,10 +153,13 @@ func (m *SizeMetrics) Scale(info *Info) {
 //
 // Parameters:
 //   - info: the font.
-//   - width, height: the size of the em square in 1/64 pixel. If one of them is 0, both are equal.
-func NewSize(info *Info, width, height int64) (SizeMetrics, error) {
+//   - r: the size.
+func NewSize(info *Info, r SizeRequest) (SizeMetrics, error) {
 	var m SizeMetrics
-	em := info.UnitsPerEM
+	width, height, em := r.Width, r.Height, info.UnitsPerEM
+	if r.Line {
+		em = fixed.Abs(info.Ascender - info.Descender)
+	}
 	if em == 0 {
 		return m, ErrSize
 	}
@@ -139,6 +170,9 @@ func NewSize(info *Info, width, height int64) (SizeMetrics, error) {
 		height = width
 	}
 	m.XScale, m.YScale = fixed.Div(width, em), fixed.Div(height, em)
+	if r.Line {
+		width, height = fixed.Mul(info.UnitsPerEM, m.XScale), fixed.Mul(info.UnitsPerEM, m.YScale)
+	}
 	x, y := (width+32)>>6, (height+32)>>6
 	if x > 0xFFFF || y > 0xFFFF {
 		return m, ErrSize
@@ -193,9 +227,8 @@ func (g *Glyph) Reset() {
 type Driver interface {
 	// Info returns the properties of the font.
 	Info() *Info
-	// SetSize selects the size of the em square in 1/64 pixel, and returns the properties of the font at this size.
-	// The resolutions have the unit dots per inch. Only hinting programs use them.
-	SetSize(width, height int64, xResolution, yResolution int) (SizeMetrics, error)
+	// SetSize selects a size, and returns the properties of the font at this size.
+	SetSize(r SizeRequest) (SizeMetrics, error)
 	// Load loads a glyph.
 	Load(glyph int, mode Mode, g *Glyph) error
 	// Kerning returns the correction of the distance between two glyphs in font units.
@@ -218,6 +251,18 @@ type Attacher interface {
 type Advancer interface {
 	// Advance returns the advance of a glyph in font units, or 0 if it is not known.
 	Advance(glyph int) int64
+}
+
+// LinearAdvancer is a Driver that finds the advance of a glyph without its outline.
+type LinearAdvancer interface {
+	// LinearAdvance returns the advance of a glyph in font units. The value known is false if only Load can find it.
+	LinearAdvance(glyph int) (advance int64, known bool)
+}
+
+// Tables is a Driver with the tables of a TrueType or OpenType font.
+type Tables interface {
+	// Table returns a table, or nil if the font does not have it.
+	Table(tag string) data.Bytes
 }
 
 // StyleName finds the style in the full name of a font.
@@ -246,6 +291,12 @@ func StyleName(family, full string) (style string, same bool) {
 		}
 	}
 	return "", true
+}
+
+// Selectors finds the glyphs of characters that a variation selector follows.
+type Selectors interface {
+	// Variant returns the glyph for a character with a selector, or 0. If the usual glyph is correct, the value usual is true.
+	Variant(code, selector uint32) (glyph int, usual bool)
 }
 
 // UnicodeCharmap returns the best Unicode character map of a font, or nil.

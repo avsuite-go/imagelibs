@@ -82,11 +82,12 @@ func (f *Font) strikeMetrics(r data.Bytes, xppem, yppem int) font.SizeMetrics {
 // of the pictures.
 //
 // Parameters:
-//   - width, height: the size of the em square in 1/64 pixel.
+//   - r: the size.
 //
 // The second result is the number of the set of pictures, or -1. A font without outlines needs such a set.
-func (f *Font) SelectSize(width, height int64) (font.SizeMetrics, int, error) {
-	size, err := font.NewSize(&f.Info, width, height)
+func (f *Font) SelectSize(r font.SizeRequest) (font.SizeMetrics, int, error) {
+	size, err := font.NewSize(&f.Info, r)
+	width, height := r.Width, r.Height
 	if width == 0 {
 		width = height
 	}
@@ -95,7 +96,7 @@ func (f *Font) SelectSize(width, height int64) (font.SizeMetrics, int, error) {
 	}
 	for i := range f.strikes {
 		s := &f.strikes[i]
-		if fixed.PixRound(width) != int64(s.xppem)*64 || fixed.PixRound(height) != int64(s.yppem)*64 {
+		if r.Line || fixed.PixRound(width) != int64(s.xppem)*64 || fixed.PixRound(height) != int64(s.yppem)*64 {
 			continue
 		}
 		size = s.metrics

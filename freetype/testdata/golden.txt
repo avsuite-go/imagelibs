@@ -1,48 +1,56 @@
-truetype.ttf: font 149e93937efdb15f
-truetype.ttf: unscaled 750107dcb1f34857
-truetype.ttf: plain 1464addf67c6516b
-truetype.ttf: light 851e22f072490176
-truetype.ttf: light small 560aa6e4d6302cba
-truetype.ttf: light large 0a9fa1930469b2c8
-truetype.ttf: mono 228e6711ad837fd4
-truetype.ttf: normal 5202472eaab2081e
-truetype.ttf: normal wide 06651e6c7a555993
-truetype.ttf: auto cf461f8fc2e86cd9
-truetype.ttf: auto mono 380d1b56693b6a96
-truetype.ttf: rotated 55fced14e4378539
-opentype.otf: font 057ccdf17e5484f2
-opentype.otf: unscaled 9a5a8f85664247a8
-opentype.otf: plain 526e33a83714f846
-opentype.otf: light b87853f2595f3736
-opentype.otf: light small 574cf5da519ca1a7
-opentype.otf: light large 8533a34e7e1d9b4c
-opentype.otf: mono b70d92ef29546c53
-opentype.otf: normal fc1a13883edec40b
-opentype.otf: normal wide 9d05e38ed4f9e9cb
-opentype.otf: auto 0077d881593707df
-opentype.otf: auto mono 546c813e17a82d58
-opentype.otf: rotated 474ceee96d7d11d0
-variable.otf: font 01de09b7e80d3565
-variable.otf: unscaled 1201dd9f20d732ea
-variable.otf: plain a2fe771e42050029
-variable.otf: light e3e0e2eae9627d54
-variable.otf: light small 41c2975d916e956a
-variable.otf: light large b6896b1543aeb623
-variable.otf: mono 2bcb8e4695d5b3a4
-variable.otf: normal 2cbd3fb922d9fc7b
-variable.otf: normal wide 6993327959a36239
-variable.otf: auto 7847d270b412dd45
-variable.otf: auto mono 43fd7759bda3c587
-variable.otf: rotated c7b08b5dabf9879f
-type1.pfb: font 671ed4b9268a65da
-type1.pfb: unscaled 734efead8e18c400
-type1.pfb: plain 51e12f6189597728
-type1.pfb: light 6301a6289df33163
-type1.pfb: light small 7d2da71fbd0e4425
-type1.pfb: light large 3811d7b8d59eacd9
-type1.pfb: mono 73371d1aa0d9c1f4
-type1.pfb: normal ea78bb86d10b1eaf
-type1.pfb: normal wide 7ff44ff0b6f8621c
-type1.pfb: auto 0da7c9fc5fc823ac
-type1.pfb: auto mono 26c18e1c2b5a07be
-type1.pfb: rotated af94214040676834
+truetype.ttf: font 0eb742179d606054
+truetype.ttf: unscaled 28334505ac8d2df7
+truetype.ttf: plain 65ec618b4a8c6312
+truetype.ttf: light 38397f7755cdaafa
+truetype.ttf: light small 473fd15eac5f46bb
+truetype.ttf: light large 398bfc203a8a5113
+truetype.ttf: mono 17b53a0854d22c6a
+truetype.ttf: normal 126b164559224da8
+truetype.ttf: normal wide 8fc5a99c9166f217
+truetype.ttf: auto c5e7e0b1a9fd9352
+truetype.ttf: auto mono da3533e68a73e957
+truetype.ttf: line 1faadc21fbde1b49
+truetype.ttf: line plain 970091f252635c37
+truetype.ttf: rotated 436843be6545cf3c
+opentype.otf: font f2f703d8db61b719
+opentype.otf: unscaled 727035604e95a768
+opentype.otf: plain 89fe9ecf6f1a51b3
+opentype.otf: light e3e7240431979222
+opentype.otf: light small f25de0896d4a7749
+opentype.otf: light large 5e905c89cdb563b3
+opentype.otf: mono 42fa55d8c4b9e302
+opentype.otf: normal 68035e8b41ac3566
+opentype.otf: normal wide cf237e749e044dfe
+opentype.otf: auto dd67f545808c51bf
+opentype.otf: auto mono 67a9ad8cde2c8dbe
+opentype.otf: line b5b63c211e7081c6
+opentype.otf: line plain e324aed661c8df79
+opentype.otf: rotated b531c1d613ac82cf
+variable.otf: font 7f197ebac6a01118
+variable.otf: unscaled df1ad2eb703c92a3
+variable.otf: plain f2db582911b34f21
+variable.otf: light a3fa106facf61e29
+variable.otf: light small e521797cdb5c0457
+variable.otf: light large f08c5741bcb4887a
+variable.otf: mono c2d9e8668241439b
+variable.otf: normal 58f588722d7b900d
+variable.otf: normal wide 2cd2014e717c0a2a
+variable.otf: auto 4fc9e6ccd0c47268
+variable.otf: auto mono 710b8338f6c2463f
+variable.otf: line 4462807ec682a9ae
+variable.otf: line plain 0db3038f315a043b
+variable.otf: rotated 524d849bae736435
+type1.pfb: font 25d2c0950c7f4e50
+type1.pfb: unscaled 2b4b48d6bd59e971
+type1.pfb: plain 056034e03e12e3a4
+type1.pfb: light f372e1f7a8715345
+type1.pfb: light small 4cf87080fddd3434
+type1.pfb: light large 4bdcf3a0c5586538
+type1.pfb: mono f6546c5bb09ce60b
+type1.pfb: normal 2c4a3cea88d36057
+type1.pfb: normal wide be5fd60eee824962
+type1.pfb: auto 30b85bcf5ff393fd
+type1.pfb: auto mono 216688bba9259717
+type1.pfb: line ec8de6b33bf95489
+type1.pfb: line plain 9706d4a4aad3d408
+type1.pfb: rotated 644b64291a732bf8

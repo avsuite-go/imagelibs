@@ -67,12 +67,6 @@ func (h *metricsHeader) glyph(g int) (bearing, advance int64) {
 	return int64(h.table.I16(last + 4 + 2*(g-h.count))), int64(h.table.U16(last))
 }
 
-// os2 has the necessary fields of the table "OS/2".
-type os2 struct {
-	selection                                    int
-	ascender, descender, lineGap, winAsc, winDes int64
-}
-
 // Font has the tables of a TrueType or OpenType font.
 type Font struct {
 	font.Info
@@ -83,7 +77,7 @@ type Font struct {
 	file        data.Bytes
 	tables      []table
 	hhea, vhea  *metricsHeader
-	os2         *os2
+	selectors   *selectors
 	postFormat  uint32
 	names       []string
 	namesLoaded bool
@@ -266,14 +260,15 @@ func (f *Font) readTables() error {
 
 	f.SFNT, f.Scalable = true, hasOutline || len(f.strikes) == 0
 	f.Vertical = f.vhea != nil
-	if hasOutline && f.os2 != nil {
-		f.Italic = f.os2.selection&(1<<9|1) != 0
-		f.Bold = f.os2.selection&(1<<5) != 0
+	if hasOutline && f.OS2 != nil {
+		f.Italic = f.OS2.Selection&(1<<9|1) != 0
+		f.Bold = f.OS2.Selection&(1<<5) != 0
 	} else {
 		f.Bold, f.Italic = macStyle&1 != 0, macStyle&2 != 0
 	}
 	f.setLineMetrics()
 	f.Charmaps = readCharmaps(f.Table("cmap"), &f.Info)
+	f.selectors = readSelectors(f.Table("cmap"))
 	f.addNameCharmap()
 	return nil
 }
@@ -319,10 +314,11 @@ func (f *Font) readOS2() {
 	if len(b) < need || version == 0xFFFF {
 		return
 	}
-	f.os2 = &os2{
-		selection: b.U16(62),
-		ascender:  int64(b.I16(68)), descender: int64(b.I16(70)), lineGap: int64(b.I16(72)),
-		winAsc: int64(b.I16(74)), winDes: int64(b.I16(76)),
+	f.OS2 = &font.OS2{
+		Weight: b.U16(4), Selection: b.U16(62),
+		StrikeoutSize: int64(b.I16(26)), StrikeoutPosition: int64(b.I16(28)),
+		Ascender: int64(b.I16(68)), Descender: int64(b.I16(70)), LineGap: int64(b.I16(72)),
+		WindowsAscender: int64(b.I16(74)), WindowsDescender: int64(b.I16(76)),
 	}
 }
 
@@ -332,16 +328,16 @@ func (f *Font) setLineMetrics() {
 		f.Ascender, f.Descender = ascender, descender
 		f.Height = int64(int16(ascender - descender + gap))
 	}
-	o := f.os2
+	o := f.OS2
 	switch {
-	case o != nil && o.selection&(1<<7) != 0:
-		set(o.ascender, o.descender, o.lineGap)
+	case o != nil && o.Selection&(1<<7) != 0:
+		set(o.Ascender, o.Descender, o.LineGap)
 	case f.hhea.ascender != 0 || f.hhea.descender != 0 || o == nil:
 		set(f.hhea.ascender, f.hhea.descender, f.hhea.lineGap)
-	case o.ascender != 0 || o.descender != 0:
-		set(o.ascender, o.descender, o.lineGap)
+	case o.Ascender != 0 || o.Descender != 0:
+		set(o.Ascender, o.Descender, o.LineGap)
 	default:
-		set(o.winAsc, int64(-int16(o.winDes)), 0)
+		set(o.WindowsAscender, int64(-int16(o.WindowsDescender)), 0)
 	}
 	if f.Height < 0 {
 		f.Height = -f.Height
@@ -382,8 +378,8 @@ func (f *Font) VerticalMetrics(g int, yMax int64) (bearing, advance int64) {
 
 // VerticalExtent returns the ascender and the descender that replace the vertical metrics.
 func (f *Font) VerticalExtent() (ascender, descender int64) {
-	if f.os2 != nil {
-		return f.os2.ascender, f.os2.descender
+	if f.OS2 != nil {
+		return f.OS2.Ascender, f.OS2.Descender
 	}
 	return f.hhea.ascender, f.hhea.descender
 }

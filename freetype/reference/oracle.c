@@ -8,6 +8,9 @@
  *   open    data: a font. settings: the number of the font in the file. The answer has the properties of the font.
  *   attach  data: a file with metrics for the open font. The answer has the new properties of the font.
  *   size    settings: WIDTH HEIGHT XRESOLUTION YRESOLUTION. The answer has the properties of the size.
+ *   line    settings: HEIGHT. The same as size, but HEIGHT is the distance from the descender to the ascender.
+ *   tables  The answer has the entries of the tables "name" and "OS/2", and glyphs for characters with a selector.
+ *   shapes  settings: FLAGS FIRST LAST STEP STRENGTH. The answer has the advance and checksums of thicker outlines.
  *   matrix  settings: XX XY YX YY DX DY. It sets the transformation of the font.
  *   kerning settings: FIRST LAST STEP. The answer has the kerning of pairs of glyphs.
  *   glyphs  settings: FLAGS FIRST LAST STEP FULL. The answer has one line for each glyph. If FULL is 0, the line has
@@ -23,7 +26,13 @@
 #include FT_FREETYPE_H
 #include FT_FONT_FORMATS_H
 #include FT_BBOX_H
+#include FT_ADVANCES_H
+#include FT_GLYPH_H
 #include FT_OUTLINE_H
+#include FT_SFNT_NAMES_H
+#include FT_STROKER_H
+#include FT_TRUETYPE_TABLES_H
+#include FT_TYPE1_TABLES_H
 
 static FT_Library library;
 static FT_Face face;
@@ -210,6 +219,71 @@ static void describe_glyph(FT_UInt glyph, int flags, int full) {
     }
 }
 
+/* Describe the tables with names and general properties. */
+static void describe_tables(void) {
+    const char *name;
+    PS_FontInfoRec info;
+    TT_OS2 *os2 = FT_Get_Sfnt_Table(face, FT_SFNT_OS2);
+    FT_UInt count = FT_Get_Sfnt_Name_Count(face);
+    uint64_t sum = CHECKSUM_START;
+    if (os2)
+        add("os2 %d %d %d %d %d %d %d %d %d\n", os2->usWeightClass, os2->fsSelection, os2->yStrikeoutSize,
+            os2->yStrikeoutPosition, os2->sTypoAscender, os2->sTypoDescender, os2->sTypoLineGap,
+            (FT_Short)os2->usWinAscent, (FT_Short)os2->usWinDescent);
+    for (FT_UInt i = 0; i < count; i++) {
+        FT_SfntName n;
+        if (!FT_Get_Sfnt_Name(face, i, &n))
+            add("name %d %d %d %d %u %016llx\n", n.platform_id, n.encoding_id, n.language_id, n.name_id, n.string_len,
+                (unsigned long long)checksum(CHECKSUM_START, n.string, n.string_len));
+    }
+    /* This function deletes a name that has a wrong character. */
+    name = FT_Get_Postscript_Name(face);
+    add("postscript %s %d\n", name ? name : "", !FT_Get_PS_Font_Info(face, &info));
+    for (FT_ULong code = 0; code < 0x3000; code++)
+        for (FT_ULong selector = 0xFE00; selector < 0xFE10; selector += 5) {
+            uint32_t glyph = FT_Face_GetCharVariantIndex(face, code, selector);
+            sum = checksum(sum, &glyph, sizeof glyph);
+        }
+    add("variants %016llx\n", (unsigned long long)sum);
+}
+
+/* Describe thicker outlines of a glyph.
+ *
+ * Parameters:
+ *   glyph: the index.
+ *   flags: the flags for FT_Load_Glyph.
+ *   strength: the strength of the change.
+ */
+static void describe_shapes(FT_UInt glyph, int flags, FT_Pos strength) {
+    FT_Fixed advance = 0;
+    FT_Stroker stroker;
+    add("%u", glyph);
+    if (!FT_Get_Advance(face, glyph, FT_LOAD_NO_HINTING, &advance))
+        add(" advance=%ld", advance);
+    if (FT_Load_Glyph(face, glyph, flags) || face->glyph->format != FT_GLYPH_FORMAT_OUTLINE) {
+        add(" no outline\n");
+        return;
+    }
+    FT_Stroker_New(library, &stroker);
+    FT_Stroker_Set(stroker, strength, FT_STROKER_LINECAP_ROUND, FT_STROKER_LINEJOIN_ROUND, 0);
+    for (int inside = 0; inside < 2; inside++) {
+        FT_Glyph g;
+        FT_Get_Glyph(face->glyph, &g);
+        if (FT_Glyph_StrokeBorder(&g, stroker, inside, 1))
+            add(" error");
+        else
+            describe_outline(&((FT_OutlineGlyph)g)->outline, 0);
+        FT_Done_Glyph(g);
+    }
+    FT_Stroker_Done(stroker);
+    if (FT_Outline_Embolden(&face->glyph->outline, strength))
+        add(" error\n");
+    else {
+        describe_outline(&face->glyph->outline, 0);
+        add("\n");
+    }
+}
+
 /* Do one request.
  *
  * Parameters:
@@ -243,8 +317,10 @@ static int run(const char *command, const char *settings, FT_Byte *data, FT_Long
         return !failed;
     }
     free(data);
-    if (!strcmp(command, "size")) {
-        if (FT_Set_Char_Size(face, v[0], v[1], (FT_UInt)v[2], (FT_UInt)v[3]))
+    if (!strcmp(command, "size") || !strcmp(command, "line")) {
+        FT_Size_RequestRec request = {.type = FT_SIZE_REQUEST_TYPE_REAL_DIM, .height = v[0]};
+        if (command[0] == 's' ? FT_Set_Char_Size(face, v[0], v[1], (FT_UInt)v[2], (FT_UInt)v[3])
+                              : FT_Request_Size(face, &request))
             return 0;
         const FT_Size_Metrics *m = &face->size->metrics;
         add("%d %d %ld %ld %ld %ld %ld %ld\n", m->x_ppem, m->y_ppem, m->x_scale, m->y_scale, m->ascender, m->descender,
@@ -261,6 +337,11 @@ static int run(const char *command, const char *settings, FT_Byte *data, FT_Long
                 if (k.x || k.y)
                     add("%ld %ld %ld %ld\n", left, right, k.x, k.y);
             }
+    } else if (!strcmp(command, "tables")) {
+        describe_tables();
+    } else if (!strcmp(command, "shapes")) {
+        for (long glyph = v[1]; glyph < v[2]; glyph += v[3])
+            describe_shapes((FT_UInt)glyph, (int)v[0], v[4]);
     } else {
         for (long glyph = v[1]; glyph < v[2]; glyph += v[3])
             describe_glyph((FT_UInt)glyph, (int)v[0], (int)v[4]);

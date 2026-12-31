@@ -9,6 +9,7 @@ This library opens font files and draws their letters. It is a Go version of [Fr
 - Open fonts from Windows, macOS, Linux and web pages: TrueType, OpenType, PostScript Type 1 and WOFF.
 - Draw letters with smooth edges at each size, and turn or stretch them.
 - Make small text sharp and easy to read, also with fonts that are not prepared for small sizes.
+- Make letters bolder, or draw only their border.
 - Get the shapes of the letters, for logos and vector pictures.
 - Find the letter for each character, and the correct distances between the letters.
 
@@ -24,7 +25,7 @@ This library opens font files and draws their letters. It is a Go version of [Fr
 - Fonts with many weights in one file (variable fonts) have only their standard weight.
 - Color pictures, such as emoji, are not available.
 - Old bitmap fonts for X11 and Windows are not available.
-- The library draws letters, and not lines of text. Scripts that connect their letters, such as Arabic, need more software.
+- The library draws letters, and not lines of text. For scripts that connect their letters, such as Arabic, also use [harfbuzz](../harfbuzz/README.md).
 
 ## Get it
 
