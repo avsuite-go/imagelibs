@@ -5,6 +5,7 @@ Each directory with a library is a separate Go module, and has the licence of th
 | Module | Origin | Licence | Text |
 | --- | --- | --- | --- |
 | `freetype` | FreeType | FreeType Project License | [freetype/LICENSE](freetype/LICENSE), [freetype/NOTICE](freetype/NOTICE) |
+| `harfbuzz` | HarfBuzz, go-text/typesetting and the Unicode Character Database | MIT, BSD-3-Clause and Unicode-3.0 | [harfbuzz/LICENSE](harfbuzz/LICENSE) |
 | `jpeg` | libjpeg-turbo | IJG and BSD-3-Clause | [jpeg/LICENSE](jpeg/LICENSE), [jpeg/README.ijg](jpeg/README.ijg) |
 | `jxl` | libjxl, gojxl and Brotli | BSD (3 clauses) and MIT | [jxl/LICENSE](jxl/LICENSE) |
 | `lcms` | Little CMS, golittlecms and Arm Optimized Routines | MIT | [lcms/LICENSE](lcms/LICENSE) |

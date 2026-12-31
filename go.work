@@ -2,6 +2,7 @@ go 1.27.5
 
 use (
 	./freetype
+	./harfbuzz
 	./jpeg
 	./jxl
 	./lcms
