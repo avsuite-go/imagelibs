@@ -492,10 +492,7 @@ func (fd *frameDecoder) finish() error {
 					p.Pix[i] = intToFloat(v, bd)
 				}
 			default:
-				f := 1.0 / float64(uint64(1)<<bd.BitsPerSample-1)
-				for i, v := range ch.Pix {
-					p.Pix[i] = float32(float64(v) * f)
-				}
+				intsToFloats(p.Pix, ch.Pix, bd)
 			}
 			fd.color[c] = p
 		}
@@ -510,14 +507,32 @@ func (fd *frameDecoder) finish() error {
 				p.Pix[k] = intToFloat(v, e.BitDepth)
 			}
 		} else {
-			f := 1.0 / float64(uint64(1)<<e.BitDepth.BitsPerSample-1)
-			for k, v := range ch.Pix {
-				p.Pix[k] = float32(float64(v) * f)
-			}
+			intsToFloats(p.Pix, ch.Pix, e.BitDepth)
 		}
 		fd.ec[i] = p
 	}
 	return nil
+}
+
+// intsToFloats converts integer samples to the range from 0 to 1. As in
+// libjxl, samples with less than 23 bits use float32 for all calculations.
+//
+// Parameters:
+//   - dst: the result.
+//   - src: the samples.
+//   - bd: the number of bits of a sample.
+func intsToFloats(dst []float32, src []int32, bd BitDepth) {
+	f := 1.0 / float64(uint64(1)<<bd.BitsPerSample-1)
+	if bd.BitsPerSample < 23 {
+		f32 := float32(f)
+		for i, v := range src {
+			dst[i] = float32(v) * f32
+		}
+		return
+	}
+	for i, v := range src {
+		dst[i] = float32(float64(v) * f)
+	}
 }
 
 // intToFloat reinterprets a modular integer as a custom float.
