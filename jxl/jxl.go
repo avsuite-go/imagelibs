@@ -111,8 +111,13 @@ func (f PixelFormat) check(size, stride, width, height int) error {
 
 // ColorSpace describes the colors of samples. The zero value is sRGB.
 type ColorSpace struct {
-	// ICC is a profile that describes the color space. It has priority over the code points.
+	// ICC is a profile that describes the color space. It has priority over the other fields.
 	ICC []byte
+	// Short makes the encoder write numbers instead of the profile if they can describe almost the same color space, as
+	// libjxl does. The file is then smaller, and decoders can give the numbers.
+	Short bool
+	// Encoding describes the color space with numbers. It has priority over the code points. A decoder does not set it.
+	Encoding *Encoding
 	// Primaries is the code point for the color primaries in ITU-T H.273: 1 (sRGB and BT.709), 9 (BT.2020),
 	// 11 (DCI-P3) or 12 (Display P3).
 	Primaries uint8
