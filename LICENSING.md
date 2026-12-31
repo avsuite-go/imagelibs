@@ -4,6 +4,7 @@ Each directory with a library is a separate Go module, and has the licence of th
 
 | Module | Origin | Licence | Text |
 | --- | --- | --- | --- |
+| `ass` | libass, libunibreak, Arm Optimized Routines and the Unicode Character Database | ISC, zlib, MIT and Unicode-3.0 | [ass/LICENSE](ass/LICENSE) |
 | `freetype` | FreeType | FreeType Project License | [freetype/LICENSE](freetype/LICENSE), [freetype/NOTICE](freetype/NOTICE) |
 | `harfbuzz` | HarfBuzz, go-text/typesetting and the Unicode Character Database | MIT, BSD-3-Clause and Unicode-3.0 | [harfbuzz/LICENSE](harfbuzz/LICENSE) |
 | `jpeg` | libjpeg-turbo | IJG and BSD-3-Clause | [jpeg/LICENSE](jpeg/LICENSE), [jpeg/README.ijg](jpeg/README.ijg) |
