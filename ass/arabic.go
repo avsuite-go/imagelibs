@@ -1,0 +1,144 @@
+// Ported from libass 0.17.5: ass_arabic_charmap.c.
+// Copyright (C) 2006-2026 libass contributors
+
+package ass
+
+import "sort"
+
+// These are the character sets of the old Arabic fonts of Windows. Such a font has the
+// number in the upper byte of the field fsSelection of its table "OS/2".
+const (
+	charsetSimplified  = 178
+	charsetTraditional = 179
+)
+
+// LegacyArabic returns the code of a character in an old Arabic font of Windows. The
+// letters of such a font are in a part of Unicode for private use.
+//
+// Parameters:
+//   - char: the character.
+//   - charset: the character set of the font.
+//
+// Results: the code, which is char if the set does not have the character. The second
+// result is false if the number is not one of an Arabic character set.
+func LegacyArabic(char rune, charset uint8) (code rune, ok bool) {
+	var ranges []arabicRange
+	var base rune
+	switch charset {
+	case charsetSimplified:
+		ranges, base = simplifiedArabic, 0xF100
+	case charsetTraditional:
+		ranges, base = traditionalArabic, 0xF200
+	default:
+		return char, false
+	}
+	i := sort.Search(len(ranges), func(i int) bool { return ranges[i].first > char }) - 1
+	if i < 0 || int(char-ranges[i].first) >= len(ranges[i].codes) {
+		return char, true
+	}
+	return base + rune(ranges[i].codes[char-ranges[i].first]), true
+}
+
+// arabicRange has the codes of characters that follow each other.
+type arabicRange struct {
+	first rune
+	codes string
+}
+
+// simplifiedArabic has the characters of the character set in ascending order.
+var simplifiedArabic = []arabicRange{
+	{0x0020, "\x20\x21\x22"},
+	{0x0025, "\x25"},
+	{0x0028, "\x28\x29\x2A\x2B\x5E\x2D\x2E\x2F\xB0\xB1\xB2\xB3\xB4\xB5\xB6\xB7"},
+	{0x0038, "\xB8\xB9\x3A\x3B"},
+	{0x003D, "\x3D"},
+	{0x003F, "\x3F"},
+	{0x005B, "\x5B\x5C\x5D"},
+	{0x00AB, "\x23"},
+	{0x00BB, "\x24"},
+	{0x00D7, "\x26"},
+	{0x00F7, "\x27"},
+	{0x060C, "\x2C"},
+	{0x061B, "\x3B"},
+	{0x061F, "\x3F"},
+	{0x0621, "\xAD\x45\x43\xBB\x47\xBA\x41\x4A\xA9\x4C\x4E\x51\x54\x57\x58\x59"},
+	{0x0631, "\x5A\x60\x62\x64\x66\x68\x69\x6A\x6E\x72\x00\x00\x00\x00\x00\x5F"},
+	{0x0641, "\x75\x78\x7A\x7C\x7E\xE1\xA4\xA5\xAC\xA8\xC7\xC8\xCB\xC4\xC5\xCA"},
+	{0x0651, "\xC9\xC6\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+	{0x0660, "\x30\x31\x32\x33\x34\x35\x36\x37\x38\x39"},
+	{0x066B, "\x5E\x5E"},
+	{0x200C, "\x0C\x0D\x0E\x0F"},
+	{0x2018, "\x3C\x3E"},
+	{0xFE81, "\x45\x46\x43\x44\xBB\xBB\x47\x48\xBA\xAF\xAE\xAE\x41\x42\x4A\x4A"},
+	{0xFE91, "\x49\x49\xA9\xAA\x4C\x4C\x4B\x4B\x4E\x4E\x4D\x4D\x51\x50\x4F\x4F"},
+	{0xFEA1, "\x54\x53\x52\x52\x57\x56\x55\x55\x58\x58\x59\x59\x5A\x5A\x60\x60"},
+	{0xFEB1, "\x62\x62\x61\x61\x64\x64\x63\x63\x66\x66\x65\x65\x68\x68\x67\x67"},
+	{0xFEC1, "\x69\x69\x69\x69\x6A\x6A\x6A\x6A\x6E\x6D\x6B\x6C\x72\x71\x6F\x70"},
+	{0xFED1, "\x75\x75\x73\x74\x78\x78\x76\x77\x7A\x7A\x79\x79\x7C\x7C\x7B\x7B"},
+	{0xFEE1, "\x7E\x7E\x7D\x7D\xE1\xE1\x7F\x7F\xA4\xA3\xA1\xA2\xA5\xA5\xAC\xAB"},
+	{0xFEF1, "\xA8\xA7\xA6\xA6\xC0\xC1\xBE\xBF\xC2\xC3\xBD\xBC"},
+}
+
+// traditionalArabic has the characters of the character set in ascending order.
+var traditionalArabic = []arabicRange{
+	{0x0020, "\x20\x21\x22"},
+	{0x0025, "\x25"},
+	{0x0028, "\x28\x29\x2A\x2B\x5E\x2D\x2E\x2F"},
+	{0x003A, "\x3A\x3B"},
+	{0x003D, "\x3D"},
+	{0x003F, "\x3F"},
+	{0x005B, "\x5B"},
+	{0x005D, "\x5D"},
+	{0x00AB, "\x23"},
+	{0x00BB, "\x24"},
+	{0x00D7, "\x26"},
+	{0x00F7, "\x27"},
+	{0x060C, "\x2C"},
+	{0x061B, "\x3B"},
+	{0x061F, "\x3F"},
+	{0x0621, "\xD5\x45\x43\xDA\x47\xD9\x41\x4C\xD1\x50\x54\x58\x60\x64\x65\x67"},
+	{0x0631, "\x69\x6B\x70\x74\x78\x7E\xA2\xA3\xAA\xAE\x00\x00\x00\x00\x00\x5F"},
+	{0x0641, "\xB2\xB6\xBA\xBE\xC2\xC6\xCA\xCB\xD4\xD0\xE7\xE8\xEB\xE4\xE5\xEA"},
+	{0x0651, "\xE9\xE6\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+	{0x0660, "\x30\x31\x32\x33\x34\x35\x36\x37\x38\x39"},
+	{0x066B, "\x5E\x5E"},
+	{0x200C, "\x0C\x0D\x0E\x0F"},
+	{0x201C, "\x3C\x3E"},
+	{0xFC08, "\x02"},
+	{0xFC0A, "\x1D"},
+	{0xFC0E, "\x03"},
+	{0xFC10, "\x1E"},
+	{0xFC12, "\x04"},
+	{0xFC32, "\x9F"},
+	{0xFC3F, "\x12\x13\x14\x05\x95\x1C"},
+	{0xFC4E, "\x06"},
+	{0xFC50, "\x1F"},
+	{0xFC5E, "\xEF"},
+	{0xFC60, "\xEC\xED\xF0"},
+	{0xFC6A, "\x15"},
+	{0xFC6D, "\x92"},
+	{0xFC70, "\x16"},
+	{0xFC73, "\x93"},
+	{0xFC91, "\x17"},
+	{0xFC94, "\x94"},
+	{0xFC9C, "\x80\x81\x82\x96"},
+	{0xFCA1, "\x83\x84\x85\x97"},
+	{0xFCA8, "\x9A"},
+	{0xFCAA, "\x9B"},
+	{0xFCAC, "\x9C"},
+	{0xFCB0, "\x18"},
+	{0xFCC9, "\x86\x87\x88\x9D\x1A\x89\x8A\x8B\x9E\x8D\x8E"},
+	{0xFCD5, "\x98"},
+	{0xFCDA, "\x8F\x90\x91\x99"},
+	{0xFD30, "\x19"},
+	{0xFD3E, "\x7B\x7D"},
+	{0xFD88, "\x10"},
+	{0xFE81, "\x45\x46\x43\x44\xDA\xDB\x47\x48\xD9\xD8\xD6\xD7\x41\x42\x4C\x4B"},
+	{0xFE91, "\x49\x4A\xD1\xD2\x50\x4F\x4D\x4E\x54\x53\x51\x52\x58\x57\x55\x56"},
+	{0xFEA1, "\x60\x5C\x59\x5A\x64\x63\x61\x62\x65\x66\x67\x68\x69\x6A\x6B\x6C"},
+	{0xFEB1, "\x70\x6F\x6D\x6E\x74\x73\x71\x72\x78\x77\x75\x76\x7E\x7C\x79\x7A"},
+	{0xFEC1, "\xA2\xA1\x7F\xF1\xA6\xA5\xA3\xA4\xAA\xA9\xA7\xA8\xAE\xAD\xAB\xAC"},
+	{0xFED1, "\xB2\xB1\xAF\xB0\xB6\xB5\xB3\xB4\xBA\xB9\xB7\xB8\xBE\xBD\xBB\xBC"},
+	{0xFEE1, "\xC2\xC1\xBF\xC0\xC6\xC5\xC3\xC4\xCA\xC9\xC7\xC8\xCB\xCC\xD4\xD3"},
+	{0xFEF1, "\xD0\xCF\xCD\xCE\xE0\xE1\xDE\xDF\xE2\xE3\xDC\xDD"},
+}

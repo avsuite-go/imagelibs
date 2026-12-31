@@ -14,6 +14,7 @@ All libraries are ready to use. The project is new, so their functions can still
 | --- | --- |
 | [FreeType](freetype/README.md) | Fonts and letters |
 | [HarfBuzz](harfbuzz/README.md) | Lines of text in all scripts, such as Arabic and Hindi |
+| [libass](ass/README.md) | Subtitles with styles and effects |
 | [libwebp](webp/README.md) | WebP pictures and animations |
 | [Little CMS](lcms/README.md) | Color profiles |
 | [libjpeg-turbo](jpeg/README.md) | JPEG pictures |
